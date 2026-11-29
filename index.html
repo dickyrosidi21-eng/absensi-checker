@@ -356,9 +356,16 @@
                                 <p id="gpsSubtitle" class="text-[11px] text-slate-500 mt-0.5 truncate">GPS otomatis mengikuti lokasi perangkat Anda (radius 100m)</p>
                             </div>
                         </div>
-                        <span id="gpsRadiusOverlayBadge" class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-200 text-slate-700 shrink-0 text-center">
-                            Mendeteksi...
-                        </span>
+                        <div class="flex flex-col items-end gap-1.5 shrink-0">
+                            <span id="gpsRadiusOverlayBadge" class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-slate-200 text-slate-700 text-center">
+                                Mendeteksi...
+                            </span>
+                            <button type="button" onclick="refreshGPS(true)"
+                                class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 border border-slate-300 hover:border-emerald-300 text-[11px] font-bold flex items-center gap-1 shadow-sm transition">
+                                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                                <span>Refresh GPS</span>
+                            </button>
+                        </div>
                     </div>
 
                     <!-- Area Kamera Selfie -->

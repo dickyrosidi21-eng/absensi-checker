@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ABSENSI CHECKER V1.0 - PT. Wingssurya Distrik Driyorejo</title>
+    <title>ABSENSI CHECKER V1.0 - PT. WINGS SURYA Distrik Driyorejo</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter -->
@@ -71,9 +71,21 @@
                 </div>
                 <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-snug">
                     ABSENSI CHECKER EKSTERNAL<br>
-                    <span class="text-emerald-100 text-sm sm:text-base font-bold">PT. WINGSSURYA DISTRIK DRIYOREJO</span>
+                    <span class="text-emerald-100 text-sm sm:text-base font-bold">PT. WINGS SURYA DISTRIK DRIYOREJO</span>
                 </h1>
                 <p class="text-xs text-emerald-50/90 mt-2">Sistem Absensi Selfie GPS, Start/Stop Bongkar &amp; Live Tracking</p>
+
+                <!-- Info Real-Time Hari, Tanggal, Jam & Titik Koordinat Lokasi -->
+                <div class="mt-3.5 pt-3 border-t border-white/20 grid grid-cols-1 gap-1.5 text-[11px] bg-black/15 rounded-2xl p-2.5 backdrop-blur-sm">
+                    <div class="flex items-center justify-center gap-1.5 font-bold text-white">
+                        <i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-emerald-200 shrink-0"></i>
+                        <span id="loginDateTimeDisplay">Memuat hari, tanggal &amp; jam...</span>
+                    </div>
+                    <div class="flex items-center justify-center gap-1.5 font-mono text-[11px] text-emerald-100">
+                        <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>
+                        <span id="loginCoordsDisplay">Mendeteksi koordinat lokasi GPS...</span>
+                    </div>
+                </div>
             </div>
 
             <!-- Tab Peran Login -->
@@ -126,11 +138,16 @@
                         <div class="relative">
                             <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
                             <input type="password" id="loginCheckerPassword" placeholder="Masukkan password checker" required
-                                class="w-full pl-10 pr-4 py-3 text-sm font-semibold rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
+                                class="w-full pl-10 pr-11 py-3 text-sm font-semibold rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
+                            <button type="button" onclick="togglePasswordVisibility('loginCheckerPassword', 'eyeIconChecker')"
+                                class="absolute right-3 top-2.5 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" title="Lihat / Sembunyikan Password">
+                                <i data-lucide="eye" id="eyeIconChecker" class="w-4 h-4"></i>
+                            </button>
                         </div>
+                        <div id="checkerLoginSecurityAlert" class="hidden mt-2 p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold"></div>
                     </div>
 
-                    <!-- Daftar Cepat NIK Checker (Tombol Buka Pilihan) -->
+                    <!-- Daftar Cepat NIK Checker -->
                     <div>
                         <button type="button" id="btnToggleQuickNikList" onclick="toggleQuickNikList()"
                             class="w-full py-2.5 px-3.5 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200 hover:border-emerald-300 text-xs font-bold flex items-center justify-between transition">
@@ -173,11 +190,16 @@
                         <div class="relative">
                             <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
                             <input type="password" id="supervisorPasswordInput" placeholder="Masukkan password KABAG" required
-                                class="w-full pl-10 pr-4 py-3 text-sm font-semibold rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                                class="w-full pl-10 pr-11 py-3 text-sm font-semibold rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                            <button type="button" onclick="togglePasswordVisibility('supervisorPasswordInput', 'eyeIconSupervisor')"
+                                class="absolute right-3 top-2.5 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" title="Lihat / Sembunyikan Password">
+                                <i data-lucide="eye" id="eyeIconSupervisor" class="w-4 h-4"></i>
+                            </button>
                         </div>
+                        <div id="supervisorLoginSecurityAlert" class="hidden mt-2 p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 font-semibold"></div>
                     </div>
 
-                    <!-- Daftar Cepat NIK KABAG (Tombol Buka Pilihan) -->
+                    <!-- Daftar Cepat NIK KABAG -->
                     <div>
                         <button type="button" id="btnToggleQuickSpvNikList" onclick="toggleQuickSpvNikList()"
                             class="w-full py-2.5 px-3.5 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-800 border border-slate-200 hover:border-blue-300 text-xs font-bold flex items-center justify-between transition">
@@ -197,7 +219,7 @@
                 </form>
             </div>
         </div>
-        <p class="text-slate-400 text-xs mt-5 text-center">&copy; 2026 ABSENSI CHECKER V1.0 &bull; PT. Wingssurya Distrik Driyorejo</p>
+        <p class="text-slate-400 text-xs mt-5 text-center">&copy; 2026 ABSENSI CHECKER V1.0 &bull; PT. WINGS SURYA Distrik Driyorejo</p>
     </div>
 
     <!-- ==================== APLIKASI UTAMA (SETELAH LOGIN) ==================== -->
@@ -221,7 +243,7 @@
                             <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 leading-none truncate">ABSENSI CHECKER V1.0</h1>
                             <span id="headerRoleTag" class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-700 shrink-0">CHECKER</span>
                         </div>
-                        <p id="headerUserSubtitle" class="text-[11px] text-slate-500 font-medium mt-1 truncate">PT. Wingssurya Distrik Driyorejo</p>
+                        <p id="headerUserSubtitle" class="text-[11px] text-slate-500 font-medium mt-1 truncate">PT. WINGS SURYA Distrik Driyorejo</p>
                     </div>
                 </div>
 
@@ -264,7 +286,7 @@
                                 Hallo, <span id="welcomeCheckerName" class="text-emerald-600">-</span>!
                             </h2>
                             <p class="text-xs sm:text-sm text-slate-600 font-medium leading-relaxed max-w-md mx-auto">
-                                Selamat datang di menu <strong class="text-slate-800">Absensi Checker Eksternal</strong> PT. Wingssurya Distrik Driyorejo.
+                                Selamat datang di menu <strong class="text-slate-800">Absensi Checker Eksternal</strong> PT. WINGS SURYA Distrik Driyorejo.
                             </p>
                         </div>
 
@@ -471,8 +493,7 @@
                     </div>
 
                     <!-- MENU START & STOP BONGKAR PER MOBIL -->
-            <!-- Konten Dasar: Menu Start & Stop Bongkar Armada -->
-            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-4">
+                    <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-4">
                         <div class="border-b border-slate-100 pb-3">
                             <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full mb-1">
                                 Tahap 2 &bull; Proses Bongkar Armada
@@ -491,7 +512,7 @@
                 </div>
             </section>
 
-            <!-- ==================== TAMPILAN 2: MODE SUPERVISOR ==================== -->
+            <!-- ==================== TAMPILAN 2: MODE KABAG ==================== -->
             <section id="supervisorView" class="hidden flex-1 flex flex-col space-y-5">
                 <!-- HALAMAN SELAMAT DATANG KABAG (SETELAH LOGIN) -->
                 <div id="supervisorWelcomeCard" class="hidden flex-1 flex flex-col items-center justify-center py-6 max-w-xl w-full mx-auto">
@@ -510,7 +531,7 @@
                                 Hallo, <span id="welcomeSupervisorName" class="text-blue-600">-</span>!
                             </h2>
                             <p class="text-xs sm:text-sm text-slate-600 font-medium leading-relaxed max-w-md mx-auto">
-                                Selamat datang di menu <strong class="text-slate-800">Pemantauan Absensi &amp; Bongkar Checker Eksternal</strong> PT. Wingssurya Distrik Driyorejo.
+                                Selamat datang di menu <strong class="text-slate-800">Pemantauan Absensi &amp; Bongkar Checker Eksternal</strong> PT. WINGS SURYA Distrik Driyorejo.
                             </p>
                         </div>
 
@@ -577,26 +598,26 @@
                         <div id="supervisorMap"></div>
                     </div>
 
-                <!-- Panel Detail Checker Aktif Terpilih -->
-                <div id="supervisorDetailPanel" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 hidden"></div>
+                    <!-- Panel Detail Checker Aktif Terpilih -->
+                    <div id="supervisorDetailPanel" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 hidden"></div>
 
-                <!-- Daftar Checker Sedang Aktif Bekerja -->
-                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                        <div>
-                            <h3 class="text-sm font-bold text-slate-900">Daftar Checker Sedang Aktif Bekerja</h3>
-                            <p class="text-[11px] text-slate-500 mt-0.5">Hanya menampilkan sesi aktif live. Riwayat selesai tersedia di menu Utility.</p>
+                    <!-- Daftar Checker Sedang Aktif Bekerja -->
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-900">Daftar Checker Sedang Aktif Bekerja</h3>
+                                <p class="text-[11px] text-slate-500 mt-0.5">Hanya menampilkan sesi aktif live. Riwayat selesai tersedia di menu Utility.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <select id="supervisorFilter" onchange="renderSupervisorUI()" class="text-xs border border-slate-300 rounded-xl px-3 py-1.5 bg-white font-medium">
+                                    <option value="all">Semua Aktif</option>
+                                    <option value="onsite">Dalam Radius 100m</option>
+                                    <option value="warning">Keluar Area Toko</option>
+                                </select>
+                            </div>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <select id="supervisorFilter" onchange="renderSupervisorUI()" class="text-xs border border-slate-300 rounded-xl px-3 py-1.5 bg-white font-medium">
-                                <option value="all">Semua Aktif</option>
-                                <option value="onsite">Dalam Radius 100m</option>
-                                <option value="warning">Keluar Area Toko</option>
-                            </select>
-                        </div>
+                        <div id="supervisorCheckerList" class="space-y-3"></div>
                     </div>
-                    <div id="supervisorCheckerList" class="space-y-3"></div>
-                </div>
                 </div>
             </section>
         </main>
@@ -794,7 +815,7 @@
                 </button>
             </div>
 
-            <!-- Konten Utility Checker (Tab Perubahan Password & Tab Riwayat Checker) -->
+            <!-- Konten Utility Checker -->
             <div id="checkerUtilityContainer" class="hidden p-5 space-y-4 max-h-[82vh] overflow-y-auto">
                 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between">
                     <div>
@@ -848,7 +869,7 @@
                     </div>
                 </form>
 
-                <!-- Sub-Tab 2: Daftar Riwayat Checker (Klik untuk lihat detail data kerja) -->
+                <!-- Sub-Tab 2: Daftar Riwayat Checker -->
                 <div id="checkerUtilityHistoryPane" class="hidden space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <p id="checkerHistoryDateLabel" class="text-[11px] text-slate-500">Klik riwayat untuk lihat detail kerja</p>
@@ -872,9 +893,8 @@
                 </div>
             </div>
 
-            <!-- Konten Utility KABAG (Tab Riwayat Checker & Tab Utility Password) -->
+            <!-- Konten Utility KABAG -->
             <div id="supervisorUtilityContent" class="hidden p-5 space-y-4 max-h-[82vh] overflow-y-auto">
-                <!-- Tab Menu Utility KABAG -->
                 <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl border border-slate-200/70">
                     <button type="button" id="spvUtilTabHistoryBtn" onclick="switchSupervisorUtilityTab('history')"
                         class="py-2 text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm transition-all flex items-center justify-center gap-1.5">
@@ -888,7 +908,7 @@
                     </button>
                 </div>
 
-                <!-- Sub-Tab 1 KABAG: Riwayat Checker Selesai (Klik untuk lihat detail data kerja) -->
+                <!-- Sub-Tab 1 KABAG: Riwayat Checker Selesai -->
                 <div id="supervisorUtilityHistoryPane" class="space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <p id="supervisorDateSubtitle" class="text-[11px] text-slate-500">Klik riwayat untuk lihat detail kerja</p>
@@ -915,10 +935,18 @@
                 <div id="supervisorUtilityPasswordPane" class="hidden space-y-4">
                     <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800 flex items-start gap-2">
                         <i data-lucide="info" class="w-4 h-4 text-blue-600 shrink-0 mt-0.5"></i>
-                        <p>Daftar seluruh akun Checker Eksternal beserta password aktif untuk membantu jika checker lupa password.</p>
+                        <p>Daftar seluruh akun Checker Eksternal &amp; rekan KABAG beserta status blokir dan password aktif untuk membantu reset password.</p>
                     </div>
 
-                    <div id="supervisorCheckerCredentialsList" class="max-h-52 overflow-y-auto space-y-2 pr-1"></div>
+                    <div>
+                        <p class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider mb-1.5">Akun Checker Eksternal</p>
+                        <div id="supervisorCheckerCredentialsList" class="max-h-48 overflow-y-auto space-y-2 pr-1"></div>
+                    </div>
+
+                    <div class="pt-2 border-t border-slate-200">
+                        <p class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider mb-1.5">Bantuan Reset Password Rekan KABAG (Default: 123456)</p>
+                        <div id="supervisorPeerCredentialsList" class="space-y-2"></div>
+                    </div>
 
                     <!-- Ubah Password Akun KABAG Sendiri -->
                     <form onsubmit="handleSupervisorChangePassword(event)" class="pt-3 border-t border-slate-200 space-y-2.5">
@@ -946,7 +974,7 @@
         </div>
     </div>
 
-    <!-- Modal Detail Lengkap Data Kerja Riwayat (Untuk Checker & KABAG) -->
+    <!-- Modal Detail Lengkap Data Kerja Riwayat -->
     <div id="historyDetailModal" class="fixed inset-0 z-[60] hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeHistoryDetailModal()">
         <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200" onclick="event.stopPropagation()">
             <div class="p-4 bg-slate-900 text-white flex items-center justify-between">
@@ -981,7 +1009,7 @@
     </form>
 
     <script>
-        // ==================== DATA CHECKER & SUPERVISOR ====================
+        // ==================== DATA CHECKER & KABAG ====================
         const CHECKER_ACCOUNTS = [
             { nik: '518945', name: 'SYAIFUDDIN ZUHRI', role: 'CHECKER' },
             { nik: '520777', name: 'FEBRI BAYU RIYANTAKA', role: 'CHECKER' },
@@ -1000,13 +1028,55 @@
         const DEFAULT_CHECKER_PASSWORD = '123456';
         const PASSWORDS_STORAGE_KEY = 'absensi_checker_passwords_v1';
         const SPV_PASSWORDS_STORAGE_KEY = 'absensi_spv_passwords_v1';
+        const LOGIN_SECURITY_STORAGE_KEY = 'absensi_login_security_v1';
+        const MAX_LOGIN_ATTEMPTS = 3;
         const RECORDS_STORAGE_KEY = 'absensi_checker_records_v2';
         const AUTH_STORAGE_KEY = 'absensi_checker_auth_v2';
-        const SESSION_TIMEOUT_MS = 15 * 60 * 1000; // 15 menit tidak digunakan
+        const SESSION_TIMEOUT_MS = 15 * 60 * 1000;
 
         let checkerPasswords = {};
         let supervisorPasswords = {};
+        let loginSecurityState = {
+            checkerAttempts: {},
+            checkerBlocked: {},
+            spvAttempts: {}
+        };
         let idleTimerId = null;
+
+        function loadLoginSecurityState() {
+            try {
+                const raw = localStorage.getItem(LOGIN_SECURITY_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    loginSecurityState = {
+                        checkerAttempts: parsed.checkerAttempts || {},
+                        checkerBlocked: parsed.checkerBlocked || {},
+                        spvAttempts: parsed.spvAttempts || {}
+                    };
+                }
+            } catch (e) {
+                loginSecurityState = { checkerAttempts: {}, checkerBlocked: {}, spvAttempts: {} };
+            }
+        }
+
+        function saveLoginSecurityState() {
+            try {
+                localStorage.setItem(LOGIN_SECURITY_STORAGE_KEY, JSON.stringify(loginSecurityState));
+            } catch (e) {}
+        }
+
+        function togglePasswordVisibility(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const iconEl = document.getElementById(iconId);
+            if (!input) return;
+
+            const isHidden = input.type === 'password';
+            input.type = isHidden ? 'text' : 'password';
+            if (iconEl) {
+                iconEl.setAttribute('data-lucide', isHidden ? 'eye-off' : 'eye');
+                lucide.createIcons();
+            }
+        }
 
         function loadCheckerPasswords() {
             try {
@@ -1268,7 +1338,7 @@
 
             ctx.fillStyle = '#34d399';
             ctx.font = 'bold 13px Inter, sans-serif';
-            ctx.fillText('ABSENSI CHECKER V1.0 • PT. WINGSSURYA DRIYOREJO', 16, h - barH + 20);
+            ctx.fillText('ABSENSI CHECKER V1.0 • PT. WINGS SURYA DRIYOREJO', 16, h - barH + 20);
 
             ctx.fillStyle = '#ffffff';
             ctx.font = 'bold 12px Inter, sans-serif';
@@ -1401,16 +1471,44 @@
             const nikVal = document.getElementById('loginNikInput').value.trim();
             const nameDisplay = document.getElementById('loginCheckerNameDisplay');
             const roleBadge = document.getElementById('loginCheckerRoleBadge');
+            const alertBox = document.getElementById('checkerLoginSecurityAlert');
             const found = CHECKER_ACCOUNTS.find(c => c.nik === nikVal);
 
             if (found) {
-                nameDisplay.textContent = found.name;
-                nameDisplay.className = 'text-sm font-extrabold text-slate-900 mt-0.5';
-                roleBadge.classList.remove('hidden');
+                const isBlocked = Boolean(loginSecurityState.checkerBlocked[found.nik]);
+                const attempts = loginSecurityState.checkerAttempts[found.nik] || 0;
+
+                if (isBlocked) {
+                    nameDisplay.textContent = `${found.name} (AKUN TERBLOKIR)`;
+                    nameDisplay.className = 'text-sm font-extrabold text-red-600 mt-0.5';
+                    roleBadge.textContent = 'TERBLOKIR';
+                    roleBadge.className = 'px-2.5 py-1 rounded-lg bg-red-100 text-red-700 text-[11px] font-bold';
+                    roleBadge.classList.remove('hidden');
+                    if (alertBox) {
+                        alertBox.innerHTML = `<i data-lucide="shield-alert" class="w-4 h-4 inline mr-1 -mt-0.5"></i> NIK <strong>${found.nik}</strong> terblokir karena salah memasukkan password 3x. Silakan hubungi <strong>KABAG</strong> untuk melakukan reset password!`;
+                        alertBox.classList.remove('hidden');
+                        lucide.createIcons();
+                    }
+                } else {
+                    nameDisplay.textContent = found.name;
+                    nameDisplay.className = 'text-sm font-extrabold text-slate-900 mt-0.5';
+                    roleBadge.textContent = 'CHECKER';
+                    roleBadge.className = 'px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700 text-[11px] font-bold';
+                    roleBadge.classList.remove('hidden');
+                    if (alertBox) {
+                        if (attempts > 0) {
+                            alertBox.textContent = `Peringatan: Sudah ${attempts}x salah password. Sisa ${MAX_LOGIN_ATTEMPTS - attempts}x percobaan sebelum NIK otomatis terblokir!`;
+                            alertBox.classList.remove('hidden');
+                        } else {
+                            alertBox.classList.add('hidden');
+                        }
+                    }
+                }
             } else {
                 nameDisplay.textContent = nikVal ? 'NIK tidak terdaftar dalam daftar checker' : 'Masukkan NIK untuk verifikasi...';
                 nameDisplay.className = nikVal ? 'text-xs font-bold text-red-600 mt-0.5' : 'text-sm font-bold text-slate-500 mt-0.5';
                 roleBadge.classList.add('hidden');
+                if (alertBox) alertBox.classList.add('hidden');
             }
         }
 
@@ -1437,16 +1535,49 @@
             e.preventDefault();
             const nik = document.getElementById('loginNikInput').value.trim();
             const pass = document.getElementById('loginCheckerPassword').value;
+            const alertBox = document.getElementById('checkerLoginSecurityAlert');
             const found = CHECKER_ACCOUNTS.find(c => c.nik === nik);
 
             if (!found) {
                 showToast('NIK Checker tidak terdaftar!', 'error');
                 return;
             }
-            if (pass !== getCheckerPassword(found.nik)) {
-                showToast('Password Checker salah!', 'error');
+
+            if (loginSecurityState.checkerBlocked[found.nik]) {
+                if (alertBox) {
+                    alertBox.innerHTML = `<i data-lucide="shield-alert" class="w-4 h-4 inline mr-1 -mt-0.5"></i> Akun NIK <strong>${found.nik} (${found.name})</strong> sedang <strong>TERBLOKIR</strong> akibat 3x salah password. Wajib minta reset password ke KABAG!`;
+                    alertBox.classList.remove('hidden');
+                    lucide.createIcons();
+                }
+                showToast(`NIK ${found.nik} terblokir! Minta reset password ke KABAG.`, 'error');
                 return;
             }
+
+            if (pass !== getCheckerPassword(found.nik)) {
+                const nextAttempts = (loginSecurityState.checkerAttempts[found.nik] || 0) + 1;
+                loginSecurityState.checkerAttempts[found.nik] = nextAttempts;
+
+                if (nextAttempts >= MAX_LOGIN_ATTEMPTS) {
+                    loginSecurityState.checkerBlocked[found.nik] = true;
+                    saveLoginSecurityState();
+                    lookupCheckerByNik();
+                    showToast(`Salah password 3x! NIK ${found.nik} otomatis TERBLOKIR. Minta reset ke KABAG!`, 'error');
+                } else {
+                    saveLoginSecurityState();
+                    const sisa = MAX_LOGIN_ATTEMPTS - nextAttempts;
+                    if (alertBox) {
+                        alertBox.textContent = `Password salah (${nextAttempts}x dari 3x)! Sisa ${sisa}x kesempatan lagi sebelum NIK ${found.nik} otomatis terblokir.`;
+                        alertBox.classList.remove('hidden');
+                    }
+                    showToast(`Password salah! Sisa ${sisa}x percobaan sebelum terblokir.`, 'warning');
+                }
+                return;
+            }
+
+            loginSecurityState.checkerAttempts[found.nik] = 0;
+            loginSecurityState.checkerBlocked[found.nik] = false;
+            saveLoginSecurityState();
+            if (alertBox) alertBox.classList.add('hidden');
 
             const banner = document.getElementById('sessionExpiredBanner');
             if (banner) banner.classList.add('hidden');
@@ -1469,12 +1600,35 @@
             e.preventDefault();
             const nik = document.getElementById('supervisorNikInput').value.trim();
             const pass = document.getElementById('supervisorPasswordInput').value;
+            const spvAlertBox = document.getElementById('supervisorLoginSecurityAlert');
             const foundSpv = SUPERVISOR_ACCOUNTS.find(s => s.nik === nik);
 
-            if (!foundSpv || pass !== getSupervisorPassword(foundSpv.nik)) {
-                showToast('NIK atau Password KABAG tidak valid!', 'error');
+            if (!foundSpv) {
+                showToast('NIK KABAG tidak terdaftar!', 'error');
                 return;
             }
+
+            if (pass !== getSupervisorPassword(foundSpv.nik)) {
+                const nextSpvAttempts = (loginSecurityState.spvAttempts[foundSpv.nik] || 0) + 1;
+                loginSecurityState.spvAttempts[foundSpv.nik] = nextSpvAttempts;
+                saveLoginSecurityState();
+
+                if (spvAlertBox) {
+                    if (nextSpvAttempts >= MAX_LOGIN_ATTEMPTS) {
+                        spvAlertBox.innerHTML = `<i data-lucide="alert-triangle" class="w-4 h-4 inline mr-1 -mt-0.5"></i> Anda sudah <strong>${nextSpvAttempts}x salah memasukkan password</strong>. Jika lupa password, silakan minta tolong <strong>reset password ke rekan KABAG lainnya</strong> melalui menu Utility!`;
+                    } else {
+                        spvAlertBox.innerHTML = `Password KABAG salah (${nextSpvAttempts}x)! Jika lupa password, silakan minta bantuan reset password ke rekan KABAG lainnya.`;
+                    }
+                    spvAlertBox.classList.remove('hidden');
+                    lucide.createIcons();
+                }
+                showToast('Password KABAG salah! Minta reset ke KABAG lainnya jika lupa.', 'error');
+                return;
+            }
+
+            loginSecurityState.spvAttempts[foundSpv.nik] = 0;
+            saveLoginSecurityState();
+            if (spvAlertBox) spvAlertBox.classList.add('hidden');
 
             const banner = document.getElementById('sessionExpiredBanner');
             if (banner) banner.classList.add('hidden');
@@ -1515,6 +1669,7 @@
             document.getElementById('loginScreen').classList.remove('hidden');
             document.getElementById('loginCheckerPassword').value = '';
             document.getElementById('supervisorPasswordInput').value = '';
+            lookupCheckerByNik();
 
             const banner = document.getElementById('sessionExpiredBanner');
             if (isExpired) {
@@ -1623,7 +1778,7 @@
                     ${rec.notes ? `<p class="text-xs text-red-600 font-bold pt-1">${escapeHtml(rec.notes)}</p>` : ''}
                 </div>
 
-                <!-- Foto Bukti Check-In & Check-Out (Klik untuk perbesar) -->
+                <!-- Foto Bukti Check-In & Check-Out -->
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <span class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Foto Selfie Check-In</span>
@@ -1702,7 +1857,6 @@
                                         </div>
                                     ` : ''}
 
-                                    <!-- Thumbnail & Tombol Klik Foto Start & Stop Bongkar -->
                                     <div class="grid grid-cols-2 gap-2 pt-0.5">
                                         <div>
                                             <span class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Foto Start Bongkar</span>
@@ -1986,29 +2140,68 @@
 
         function renderSupervisorCredentialsList() {
             const list = document.getElementById('supervisorCheckerCredentialsList');
-            if (!list) return;
-            list.innerHTML = CHECKER_ACCOUNTS.map(acc => {
-                const pwd = getCheckerPassword(acc.nik);
-                return `
-                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-                        <div class="min-w-0">
-                            <p class="text-xs font-extrabold text-slate-900 truncate">${acc.nik} - ${acc.name}</p>
-                            <p class="text-xs text-slate-600 mt-0.5">Password: <span class="font-mono font-extrabold text-amber-700 bg-amber-100/70 px-2 py-0.5 rounded">${escapeHtml(pwd)}</span></p>
+            if (list) {
+                list.innerHTML = CHECKER_ACCOUNTS.map(acc => {
+                    const pwd = getCheckerPassword(acc.nik);
+                    const isBlocked = Boolean(loginSecurityState.checkerBlocked[acc.nik]);
+                    return `
+                        <div class="p-3 rounded-xl ${isBlocked ? 'bg-red-50/80 border-red-300' : 'bg-slate-50 border-slate-200'} border flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <p class="text-xs font-extrabold text-slate-900 truncate">${acc.nik} - ${acc.name}</p>
+                                    ${isBlocked ? `<span class="px-1.5 py-0.5 rounded bg-red-600 text-white text-[9px] font-extrabold shrink-0">TERBLOKIR</span>` : ''}
+                                </div>
+                                <p class="text-xs text-slate-600 mt-0.5">Password: <span class="font-mono font-extrabold text-amber-700 bg-amber-100/70 px-2 py-0.5 rounded">${escapeHtml(pwd)}</span></p>
+                            </div>
+                            <button type="button" onclick="resetCheckerPasswordToDefault('${acc.nik}')"
+                                class="px-2.5 py-1.5 rounded-lg ${isBlocked ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'} text-[11px] font-bold shrink-0 transition">
+                                ${isBlocked ? 'Buka Blokir & Reset' : 'Reset 123456'}
+                            </button>
                         </div>
-                        <button type="button" onclick="resetCheckerPasswordToDefault('${acc.nik}')"
-                            class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold shrink-0 transition">
-                            Reset 123456
-                        </button>
-                    </div>
-                `;
-            }).join('');
+                    `;
+                }).join('');
+            }
+
+            const peerList = document.getElementById('supervisorPeerCredentialsList');
+            if (peerList) {
+                peerList.innerHTML = SUPERVISOR_ACCOUNTS.map(spv => {
+                    const isSelf = currentUser && currentUser.nik === spv.nik;
+                    return `
+                        <div class="p-3 rounded-xl bg-blue-50/50 border border-blue-200 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="text-xs font-extrabold text-slate-900 truncate">${spv.nik} - ${spv.name} ${isSelf ? '(Anda)' : ''}</p>
+                                <p class="text-[11px] text-slate-500">${spv.position}</p>
+                            </div>
+                            <button type="button" onclick="resetSupervisorPasswordToDefault('${spv.nik}')"
+                                class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-bold shrink-0 transition">
+                                Reset ke 123456
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            }
         }
 
         function resetCheckerPasswordToDefault(nik) {
             checkerPasswords[nik] = DEFAULT_CHECKER_PASSWORD;
+            loginSecurityState.checkerAttempts[nik] = 0;
+            loginSecurityState.checkerBlocked[nik] = false;
             saveCheckerPasswords();
+            saveLoginSecurityState();
             renderSupervisorCredentialsList();
-            showToast(`Password NIK ${nik} direset ke ${DEFAULT_CHECKER_PASSWORD}`, 'success');
+            lookupCheckerByNik();
+            showToast(`Blokir dibuka & password NIK ${nik} direset ke ${DEFAULT_CHECKER_PASSWORD}`, 'success');
+        }
+
+        function resetSupervisorPasswordToDefault(nik) {
+            const targetSpv = SUPERVISOR_ACCOUNTS.find(s => s.nik === nik);
+            if (!targetSpv) return;
+            supervisorPasswords[nik] = DEFAULT_CHECKER_PASSWORD;
+            loginSecurityState.spvAttempts[nik] = 0;
+            saveSupervisorPasswords();
+            saveLoginSecurityState();
+            renderSupervisorCredentialsList();
+            showToast(`Password ${targetSpv.position} (${targetSpv.name}) berhasil direset ke 123456!`, 'success');
         }
 
         // ==================== PILIHAN TOKO & INPUT ARMADA ====================
@@ -2166,12 +2359,18 @@
             const title = document.getElementById('gpsTitle');
             const sub = document.getElementById('gpsSubtitle');
             const overlayBadge = document.getElementById('gpsRadiusOverlayBadge');
+            const loginCoordsEl = document.getElementById('loginCoordsDisplay');
 
             if (!currentCoords) {
                 if (title) title.textContent = 'Mendeteksi Lokasi HP Otomatis...';
                 if (sub) sub.textContent = 'Izinkan akses lokasi pada popup browser Anda';
                 if (overlayBadge) overlayBadge.textContent = 'Mendeteksi...';
+                if (loginCoordsEl) loginCoordsEl.textContent = 'Mendeteksi koordinat lokasi GPS...';
                 return;
+            }
+
+            if (loginCoordsEl) {
+                loginCoordsEl.textContent = `GPS: ${currentCoords.lat.toFixed(6)}, ${currentCoords.lng.toFixed(6)}`;
             }
 
             const dist = calculateDistanceMeters(currentCoords.lat, currentCoords.lng, store.lat, store.lng);
@@ -2210,7 +2409,6 @@
                     activeRec.isInsideGeofence = activeInside;
                     saveRecords();
 
-                    // Perbarui tampilan overlay jarak secara ringan tanpa mengulang render input
                     const distTextEl = document.getElementById('activeDistanceText');
                     if (distTextEl) distTextEl.textContent = `${activeDist} m`;
                     const coordsTextEl = document.getElementById('activeCoordsText');
@@ -2416,7 +2614,6 @@
                 return;
             }
 
-            // Sinkronkan langsung nilai dari elemen input DOM agar autofill / keyboard HP selalu terbaca
             for (let i = 0; i < vehicleDrafts.length; i++) {
                 const nopolEl = document.getElementById(`nopolInput_${i}`);
                 const shipEl = document.getElementById(`shipmentInput_${i}`);
@@ -2461,7 +2658,7 @@
                 vehicles: vehicleDrafts.map(v => ({
                     nopol: v.nopol.trim().toUpperCase(),
                     shipment: v.shipment.trim().toUpperCase(),
-                    unloadingStage: 'ready', // ready -> started -> completed
+                    unloadingStage: 'ready',
                     startTime: null,
                     stopTime: null,
                     photoUrl: null,
@@ -2783,7 +2980,7 @@
 
             const lines = [
                 'LAPORAN ABSENSI & BONGKAR CHECKER EKSTERNAL',
-                'PT. WINGSSURYA DISTRIK DRIYOREJO',
+                'PT. WINGS SURYA DISTRIK DRIYOREJO',
                 `Tanggal: ${new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}`,
                 '====================================================',
                 `NIK Checker   : ${rec.checkerNik}`,
@@ -2980,7 +3177,6 @@
                 document.getElementById('activeUnloadingProgress').textContent = `${completedCount} / ${totalCount} Mobil`;
                 document.getElementById('activeVehicleCount').textContent = totalCount;
 
-                // Daftar ringkas armada terdaftar
                 document.getElementById('activeVehicleList').innerHTML = activeRec.vehicles.map((v, i) => `
                     <div class="flex items-center justify-between text-xs bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/80">
                         <div>
@@ -2993,7 +3189,6 @@
                     </div>
                 `).join('');
 
-                // Kartu Start / Stop Bongkar per mobil
                 document.getElementById('activeUnloadingVehiclesContainer').innerHTML = activeRec.vehicles.map((v, idx) => {
                     if (v.unloadingStage === 'ready') {
                         return `
@@ -3049,7 +3244,6 @@
                                     </span>
                                 </div>
 
-                                <!-- Foto Mobil Saat Stop Bongkar -->
                                 <div class="space-y-2">
                                     <label class="block text-xs font-bold text-slate-700">Foto Mobil Saat Stop Bongkar (Wajib) *</label>
                                     ${v.stopPhotoUrl ? `
@@ -3232,7 +3426,7 @@
             lucide.createIcons();
         }
 
-        // ==================== MODAL & PETA SUPERVISOR ====================
+        // ==================== MODAL & PETA KABAG ====================
         function openPhotoModal(src, title) {
             document.getElementById('modalPhotoImg').src = src;
             document.getElementById('modalPhotoTitle').textContent = title || 'Bukti Foto GPS';
@@ -3359,7 +3553,6 @@
             mapMarkers = {};
             mapCircles = {};
 
-            // Peta dashboard KABAG hanya menampilkan checker yang sedang aktif bekerja
             const activeRecords = records.filter(r => r.status === 'active');
             activeRecords.forEach(rec => {
                 const store = STORES.find(s => s.id === rec.storeId);
@@ -3434,7 +3627,6 @@
                 if (spvDashboardContent) spvDashboardContent.classList.remove('hidden');
             }
 
-            // Dashboard KABAG hanya menampilkan checker yang sedang aktif bekerja
             const activeRecords = records.filter(r => r.status === 'active');
             const totalActive = activeRecords.length;
             const onSite = activeRecords.filter(r => r.isInsideGeofence).length;
@@ -3459,7 +3651,6 @@
                 selectedSupervisorRecordId = null;
             }
 
-            // Panel Detail Checker Aktif Terpilih
             const detailPanel = document.getElementById('supervisorDetailPanel');
             const selectedRec = filtered.find(r => r.id === selectedSupervisorRecordId);
 
@@ -3467,7 +3658,6 @@
                 detailPanel.classList.remove('hidden');
                 const durasiStr = formatElapsedHMS((selectedRec.checkoutTime || Date.now()) - selectedRec.checkinTime);
                 const inDist = selectedRec.checkinDistanceMeters !== undefined ? selectedRec.checkinDistanceMeters : selectedRec.distanceMeters;
-                const outDist = selectedRec.checkoutDistanceMeters !== null && selectedRec.checkoutDistanceMeters !== undefined ? selectedRec.checkoutDistanceMeters : null;
 
                 detailPanel.innerHTML = `
                     <div class="flex flex-col sm:flex-row gap-4">
@@ -3574,7 +3764,6 @@
                 detailPanel.classList.add('hidden');
             }
 
-            // Daftar Checker Aktif Bekerja
             const listEl = document.getElementById('supervisorCheckerList');
             if (filtered.length === 0) {
                 listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Tidak ada checker yang sedang aktif bekerja saat ini. Lihat data selesai di menu Utility.</p>`;
@@ -3616,14 +3805,14 @@
             lucide.createIcons();
         }
 
-        // ==================== EKSPOR CSV & REKAP HARIAN ====================
+        // ==================== REKAP HARIAN ====================
         function sendDailyReportEmail() {
             const todayStr = new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-            const subject = `[DATABASE ABSENSI & BONGKAR CHECKER] PT. Wingssurya Distrik Driyorejo - ${todayStr} • ${formatTimeHHMMSS(Date.now())}`;
+            const subject = `[DATABASE ABSENSI & BONGKAR CHECKER] PT. WINGS SURYA Distrik Driyorejo - ${todayStr} • ${formatTimeHHMMSS(Date.now())}`;
 
             const bodyLines = [
                 'LAPORAN HARIAN ABSENSI & BONGKAR CHECKER EKSTERNAL',
-                'PT. WINGSSURYA DISTRIK DRIYOREJO',
+                'PT. WINGS SURYA DISTRIK DRIYOREJO',
                 `Tanggal: ${todayStr}`,
                 '====================================================',
                 ''
@@ -3666,11 +3855,16 @@
         }
 
         function startLiveTicker() {
-            setInterval(() => {
+            const updateTick = () => {
                 const now = Date.now();
                 const clockStr = formatTimeHHMMSS(now);
                 const liveClockBadge = document.getElementById('liveClockBadge');
                 if (liveClockBadge) liveClockBadge.textContent = clockStr;
+
+                const loginDateTimeEl = document.getElementById('loginDateTimeDisplay');
+                if (loginDateTimeEl) {
+                    loginDateTimeEl.textContent = `${formatDateReadableID(now)} • ${clockStr} WIB`;
+                }
 
                 const unloadingClock = document.getElementById('unloadingLiveClock');
                 if (unloadingClock) unloadingClock.textContent = clockStr;
@@ -3692,7 +3886,9 @@
                         }
                     }
                 }
-            }, 1000);
+            };
+            updateTick();
+            setInterval(updateTick, 1000);
         }
 
         // Ekspos fungsi ke window agar selalu tersedia untuk handler HTML inline
@@ -3702,6 +3898,7 @@
         window.toggleQuickSpvNikList = toggleQuickSpvNikList;
         window.selectQuickSupervisor = selectQuickSupervisor;
         window.lookupCheckerByNik = lookupCheckerByNik;
+        window.togglePasswordVisibility = togglePasswordVisibility;
         window.handleCheckerLogin = handleCheckerLogin;
         window.handleSupervisorLogin = handleSupervisorLogin;
         window.logoutUser = logoutUser;
@@ -3717,6 +3914,7 @@
         window.handleCheckerChangePassword = handleCheckerChangePassword;
         window.handleSupervisorChangePassword = handleSupervisorChangePassword;
         window.resetCheckerPasswordToDefault = resetCheckerPasswordToDefault;
+        window.resetSupervisorPasswordToDefault = resetSupervisorPasswordToDefault;
         window.onStoreChanged = onStoreChanged;
         window.onVehicleCountChanged = onVehicleCountChanged;
         window.addVehicleRow = addVehicleRow;
@@ -3761,6 +3959,7 @@
 
         // ==================== INISIALISASI SAAT HALAMAN DIMUAT ====================
         window.onload = function () {
+            loadLoginSecurityState();
             loadCheckerPasswords();
             loadRecords();
             renderQuickNikList();
@@ -3769,11 +3968,8 @@
             renderVehicleRows();
             startLiveTicker();
             initIdleActivityListeners();
-
-            // Minta izin lokasi GPS otomatis saat halaman dibuka
             startAutoLocationWatch(false);
 
-            // Pulihkan sesi login jika di-refresh sebelum 15 menit tidak digunakan
             let restoredAuth = false;
             try {
                 const savedAuthRaw = localStorage.getItem(AUTH_STORAGE_KEY);

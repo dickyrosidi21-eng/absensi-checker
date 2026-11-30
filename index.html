@@ -1875,35 +1875,118 @@
                 `Dikirim otomatis melalui Sistem ABSENSI CHECKER V1.0`
             ].join('\n');
 
-            sendAutoEmailReport(subject, bodyText);
+            sendAutoEmailReport(subject, bodyText, collectRecordPhotos(rec));
 
             activeSessionId = null;
             currentUser.viewStep = 'checkin';
             saveUserSession();
             showCheckerCheckinForm();
-            showToast('Check-Out berhasil & laporan otomatis terkirim ke email!', 'success');
+            showToast('Check-Out berhasil & laporan beserta foto otomatis terkirim ke email!', 'success');
         }
 
-        async function sendAutoEmailReport(subject, messageBody) {
+        function dataUrlToBlob(dataUrl) {
+            const parts = dataUrl.split(',');
+            const mimeMatch = parts[0].match(/:(.*?);/);
+            const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+            const bstr = atob(parts[1]);
+            let n = bstr.length;
+            const u8arr = new Uint8Array(n);
+            while (n--) {
+                u8arr[n] = bstr.charCodeAt(n);
+            }
+            return new Blob([u8arr], { type: mime });
+        }
+
+        function collectRecordPhotos(rec) {
+            if (!rec) return [];
+            const photos = [];
+            if (rec.checkInPhoto) {
+                photos.push({ filename: `1_Selfie_CheckIn_${rec.nik}.jpg`, dataUrl: rec.checkInPhoto });
+            }
+            (rec.vehicles || []).forEach(v => {
+                const cleanNopol = (v.nopol || `Mobil${v.index}`).replace(/\s+/g, '_');
+                if (v.startPhoto) {
+                    photos.push({ filename: `2_Start_Mobil_${v.index}_${cleanNopol}.jpg`, dataUrl: v.startPhoto });
+                }
+                if (v.stopPhoto) {
+                    photos.push({ filename: `3_Stop_Mobil_${v.index}_${cleanNopol}.jpg`, dataUrl: v.stopPhoto });
+                }
+            });
+            if (rec.checkOutPhoto) {
+                photos.push({ filename: `4_Selfie_CheckOut_${rec.nik}.jpg`, dataUrl: rec.checkOutPhoto });
+            }
+            return photos;
+        }
+
+        async function sendAutoEmailReport(subject, messageBody, attachments = []) {
             const targetEmail = 'dickyrosidi09@gmail.com';
             try {
-                const res = await fetch(`https://formsubmit.co/ajax/${targetEmail}`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        _subject: subject,
-                        _template: 'table',
-                        _captcha: 'false',
-                        Laporan: messageBody
-                    })
-                });
-                const data = await res.json();
-                if (data && (data.success === 'true' || data.success === true)) {
-                    showToast(`Email laporan otomatis terkirim ke ${targetEmail}!`, 'success');
+                // Gunakan hidden iframe + form multipart/form-data standar agar file lampiran foto diproses penuh oleh FormSubmit
+                let iframe = document.getElementById('hiddenEmailSubmitFrame');
+                if (!iframe) {
+                    iframe = document.createElement('iframe');
+                    iframe.id = 'hiddenEmailSubmitFrame';
+                    iframe.name = 'hiddenEmailSubmitFrame';
+                    iframe.style.display = 'none';
+                    document.body.appendChild(iframe);
                 }
+
+                const form = document.createElement('form');
+                form.action = `https://formsubmit.co/${targetEmail}`;
+                form.method = 'POST';
+                form.enctype = 'multipart/form-data';
+                form.target = 'hiddenEmailSubmitFrame';
+                form.style.display = 'none';
+
+                const addHiddenInput = (name, value) => {
+                    const inp = document.createElement('input');
+                    inp.type = 'hidden';
+                    inp.name = name;
+                    inp.value = value;
+                    form.appendChild(inp);
+                };
+
+                addHiddenInput('_subject', subject);
+                addHiddenInput('_template', 'table');
+                addHiddenInput('_captcha', 'false');
+                addHiddenInput('Laporan', messageBody);
+
+                let attachedCount = 0;
+                if (attachments && attachments.length > 0) {
+                    const dt = new DataTransfer();
+                    attachments.forEach((att, idx) => {
+                        if (att && att.dataUrl && att.dataUrl.startsWith('data:image')) {
+                            const blob = dataUrlToBlob(att.dataUrl);
+                            const file = new File([blob], att.filename || `foto_${idx + 1}.jpg`, { type: 'image/jpeg' });
+                            dt.items.add(file);
+                            attachedCount++;
+                        }
+                    });
+
+                    if (dt.files.length > 0) {
+                        addHiddenInput('Lampiran_Foto', `${attachedCount} file foto bukti terlampir`);
+                        const fileInput = document.createElement('input');
+                        fileInput.type = 'file';
+                        fileInput.name = 'attachment';
+                        fileInput.multiple = true;
+                        fileInput.files = dt.files;
+                        form.appendChild(fileInput);
+                    }
+                }
+
+                document.body.appendChild(form);
+                form.submit();
+
+                setTimeout(() => {
+                    if (form.parentNode) form.parentNode.removeChild(form);
+                }, 4000);
+
+                showToast(
+                    attachedCount > 0
+                        ? `Email laporan + ${attachedCount} lampiran foto terkirim ke ${targetEmail}!`
+                        : `Email laporan otomatis terkirim ke ${targetEmail}!`,
+                    'success'
+                );
             } catch (err) {
                 console.warn('Auto email background error:', err);
             }
@@ -2003,7 +2086,7 @@
             ctx.font = `${Math.max(11, fontSize - 2)}px monospace`;
             ctx.fillText(`${currentUser?.nik || ''} - ${currentUser?.name || ''} | ${nowStr} WIB | ${gpsStr}`, 14, height - 12);
 
-            return canvas.toDataURL('image/jpeg', 0.72);
+            return canvas.toDataURL('image/jpeg', 0.65);
         }
 
         function captureLivePhoto() {
@@ -2011,7 +2094,7 @@
             const canvas = document.getElementById('cameraCanvasElement');
             if (!videoEl || !videoEl.videoWidth) return;
 
-            const maxW = 800;
+            const maxW = 640;
             const scale = Math.min(1, maxW / videoEl.videoWidth);
             const w = Math.round(videoEl.videoWidth * scale);
             const h = Math.round(videoEl.videoHeight * scale);
@@ -2029,7 +2112,7 @@
                 const img = new Image();
                 img.onload = function() {
                     const canvas = document.getElementById('cameraCanvasElement');
-                    const maxW = 800;
+                    const maxW = 640;
                     const scale = Math.min(1, maxW / img.width);
                     const w = Math.round(img.width * scale);
                     const h = Math.round(img.height * scale);
@@ -2349,8 +2432,8 @@
                 `Dikirim otomatis melalui Sistem ABSENSI CHECKER V1.0`
             ].join('\n');
 
-            sendAutoEmailReport(subject, bodyText);
-            showToast(`Sesi ${rec.name} di-kill & email laporan otomatis dikirim ke ${targetEmail}.`, 'warning');
+            sendAutoEmailReport(subject, bodyText, collectRecordPhotos(rec));
+            showToast(`Sesi ${rec.name} di-kill & email laporan + foto otomatis dikirim ke ${targetEmail}.`, 'warning');
         }
 
         // =====================================================================

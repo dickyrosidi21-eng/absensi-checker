@@ -221,7 +221,7 @@
                         ✨ Siap Bertugas
                     </span>
                     <h2 class="mt-3 text-2xl sm:text-3xl font-extrabold text-slate-900 leading-snug">
-                        Hallo, <span id="welcomeCheckerName" class="text-emerald-600">CHECKER</span>!
+                        Hallo, <span id="welcomeCheckerName" class="text-emerald-600"></span>!
                     </h2>
                     <p class="mt-2.5 text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
                         Selamat datang di menu <strong>Absensi Checker Eksternal</strong> PT. WINGS SURYA Distrik Driyorejo.
@@ -354,7 +354,7 @@
                         ✨ Pusat Kendali Pemantauan
                     </span>
                     <h2 class="mt-3 text-2xl sm:text-3xl font-extrabold text-slate-900 leading-snug">
-                        Hallo, <span id="welcomeSupervisorName" class="text-blue-600">KABAG</span>!
+                        Hallo, <span id="welcomeSupervisorName" class="text-blue-600"></span>!
                     </h2>
                     <p class="mt-2.5 text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
                         Selamat datang di menu <strong>Pemantauan Absensi & Bongkar Checker Eksternal</strong> PT. WINGS SURYA Distrik Driyorejo.
@@ -1177,7 +1177,8 @@
             document.getElementById('navRoleBadge').textContent = 'CHECKER';
             document.getElementById('navRoleBadge').className = 'px-2 py-0.5 text-[10px] font-extrabold rounded-full bg-emerald-100 text-emerald-800 uppercase';
             document.getElementById('navUserSubtitle').textContent = `${currentUser.nik} • ${currentUser.name}`;
-            document.getElementById('welcomeCheckerName').textContent = currentUser.name;
+            const checkerFullName = CHECKER_MASTER[currentUser.nik] || currentUser.name || '';
+            document.getElementById('welcomeCheckerName').textContent = checkerFullName;
 
             const existingActive = records.find(r => r.nik === currentUser.nik && r.status === 'active');
             if (existingActive) {
@@ -1973,9 +1974,63 @@
             document.getElementById('checkerWorkspace').classList.add('hidden');
             document.getElementById('supervisorWorkspace').classList.remove('hidden');
 
-            document.getElementById('navRoleBadge').textContent = currentUser.roleLabel || 'KABAG';
+            const supInfo = SUPERVISOR_MASTER[currentUser.nik] || {};
+            const supFullName = supInfo.name || currentUser.name || '';
+            const supRoleLabel = supInfo.roleLabel || currentUser.roleLabel || 'KABAG';
+
+            document.getElementById('navRoleBadge').textContent = supRoleLabel;
             document.getElementById('navRoleBadge').className = 'px-2 py-0.5 text-[10px] font-extrabold rounded-full bg-blue-100 text-blue-800 uppercase';
-            document.getElementById('navUserSubtitle').textContent = `${currentUser.nik} • ${currentUser.name} (${currentUser.roleLabel})`;
+            document.getElementById('navUserSubtitle').textContent = `${currentUser.nik} • ${supFullName} (${supRoleLabel})`;
+            document.getElementById('welcomeSupervisorName').textContent = supFullName;
+
+            if (isRestore && currentUser.viewStep === 'dashboard') {
+                startSupervisorWorkMenu();
+            } else {
+                currentUser.viewStep = 'welcome';
+                saveUserSession();
+                document.getElementById('supervisorWelcomeCard').classList.remove('hidden');
+                document.getElementById('supervisorDashboardContent').classList.add('hidden');
+            }
+        }
+
+        function startSupervisorWorkMenu() {
+            currentUser.viewStep = 'dashboard';
+            saveUserSession();
+            document.getElementById('supervisorWelcomeCard').classList.add('hidden');
+            document.getElementById('supervisorDashboardContent').classList.remove('hidden');
+            initSupervisorMap();
+            renderSupervisorUI();
+        }
+
+        function initSupervisorMap() {
+            const mapEl = document.getElementById('supervisorMap');
+            if (!mapEl || typeof L === 'undefined') return;
+            if (!supervisorMap) {
+                supervisorMap = L.map('supervisorMap').setView([-7.365, 112.715], 11);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap'
+                }).addTo(supervisorMap);
+                mapMarkersLayer = L.layerGroup().addTo(supervisorMap);
+            }
+            setTimeout(() => {
+                if (supervisorMap) supervisorMap.invalidateSize();
+            }, 150);
+        }
+
+        function renderSupervisorUI() {
+            const dashEl = document.getElementById('supervisorDashboardContent');
+            if (!dashEl || dashEl.classList.contains('hidden')) return;
+
+            const activeRecords = records.filter(r => r.status === 'active');
+            const completedRecords = records.filter(r => r.status !== 'active');
+            const inRadius = activeRecords.filter(r => r.distanceMeters <= 100);
+            const outRadius = activeRecords.filter(r => r.distanceMeters > 100);
+
+            document.getElementById('kpiActiveCount').textContent = activeRecords.length;
+            document.getElementById('kpiInRadiusCount').textContent = inRadius.length;
+            document.getElementById('kpiOutRadiusCount').textContent = outRadius.length;
+            document.getElementById('kpiCompletedCount').textContent = completedRecords.length;
+
             // Update Peta: tampilkan seluruh titik lokasi toko (bisa diklik) + posisi live checker aktif
             if (supervisorMap && mapMarkersLayer) {
                 mapMarkersLayer.clearLayers();

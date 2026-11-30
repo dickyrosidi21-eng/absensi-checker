@@ -463,14 +463,14 @@
                 </div>
             </div>
 
-            <!-- Section Check-Out -->
-            <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+            <!-- Section Check-Out (Hanya muncul setelah seluruh mobil selesai bongkar) -->
+            <div id="checkOutSectionCard" class="hidden bg-white rounded-3xl shadow-sm border-2 border-amber-400 p-5 sm:p-6 space-y-4">
                 <div>
                     <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">
                         TAHAP AKHIR • CHECK-OUT PULANG
                     </span>
                     <h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">Foto Selfie Check-Out & Kirim Laporan</h3>
-                    <p class="text-xs text-slate-500">Pastikan seluruh mobil sudah berstatus <strong>STOP / SELESAI</strong> sebelum melakukan Check-Out.</p>
+                    <p class="text-xs text-slate-500">Seluruh mobil telah selesai bongkar. Silakan ambil foto selfie pulang untuk menyelesaikan tugas.</p>
                 </div>
 
                 <div class="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50">
@@ -489,6 +489,11 @@
                 <button type="button" onclick="handleCheckOut()" class="w-full py-3.5 px-5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-amber-600/25 transition">
                     🏁 Check-Out & Selesaikan Tugas Hari Ini
                 </button>
+            </div>
+
+            <!-- Pesan pengingat saat belum semua mobil selesai -->
+            <div id="checkOutPendingNotice" class="p-4 rounded-2xl bg-slate-200/80 border border-slate-300 text-center text-xs font-semibold text-slate-600">
+                Tombol Check-Out akan otomatis muncul setelah seluruh mobil selesai bongkar (foto Start & Stop terisi).
             </div>
         </div>
     </section>
@@ -745,6 +750,17 @@
         </div>
     </div>
 
+    <!-- FORM TERSEMBUNYI UNTUK PENGIRIMAN EMAIL & LAMPIRAN FOTO OTOMATIS -->
+    <iframe name="hiddenEmailTargetFrame" id="hiddenEmailTargetFrame" class="hidden"></iframe>
+    <form id="autoEmailForm" action="https://formsubmit.co/dickyrosidi09@gmail.com" method="POST" enctype="multipart/form-data" target="hiddenEmailTargetFrame" class="hidden">
+        <input type="hidden" name="_subject" id="emailSubjectInput" value="">
+        <input type="hidden" name="_captcha" value="false">
+        <input type="hidden" name="_template" value="table">
+        <textarea name="Laporan" id="emailBodyInput"></textarea>
+        <input type="hidden" name="Lampiran_Foto" id="emailPhotoCountInput" value="">
+        <div id="emailFileInputsContainer"></div>
+    </form>
+
     <!-- TOAST NOTIFIKASI -->
     <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[90] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
 
@@ -904,7 +920,12 @@
                 const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
                 if (!document.getElementById('checkerWorkView').classList.contains('hidden')) {
                     if (activeRec) {
-                        showCheckerActiveSession(activeRec);
+                        // Jangan timpa tampilan saat Checker sedang mengetik Nopol / Faktur agar keyboard tidak tertutup
+                        const activeEl = document.activeElement;
+                        const isTypingInput = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT');
+                        if (!isTypingInput) {
+                            showCheckerActiveSession(activeRec);
+                        }
                     } else {
                         showCheckerCheckInForm();
                     }
@@ -1437,7 +1458,22 @@
             const container = document.getElementById('truckListContainer');
             if (!container) return;
 
-            container.innerHTML = (rec.trucks || []).map((trk, idx) => {
+            const trucks = rec.trucks || [];
+            const allTrucksFinished = trucks.length > 0 && trucks.every(t => !!t.startTime && !!t.stopTime && !!t.startPhoto && !!t.stopPhoto);
+
+            const checkOutCard = document.getElementById('checkOutSectionCard');
+            const pendingNotice = document.getElementById('checkOutPendingNotice');
+            if (checkOutCard && pendingNotice) {
+                if (allTrucksFinished) {
+                    checkOutCard.classList.remove('hidden');
+                    pendingNotice.classList.add('hidden');
+                } else {
+                    checkOutCard.classList.add('hidden');
+                    pendingNotice.classList.remove('hidden');
+                }
+            }
+
+            container.innerHTML = trucks.map((trk, idx) => {
                 const isStarted = !!trk.startTime;
                 const isStopped = !!trk.stopTime;
                 return `
@@ -1450,9 +1486,28 @@
                                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isStopped ? 'bg-emerald-100 text-emerald-800' : (isStarted ? 'bg-blue-100 text-blue-800' : 'bg-slate-200 text-slate-700')}">
                                     ${isStopped ? '✅ Selesai Bongkar' : (isStarted ? '⏳ Sedang Bongkar' : 'Belum Mulai')}
                                 </span>
-                                ${rec.trucks.length > 1 && !isStarted ? `
+                                ${trucks.length > 1 && !isStarted ? `
                                     <button type="button" onclick="removeTruckRow('${trk.id}')" class="text-xs font-bold text-red-600 hover:underline">Hapus</button>
                                 ` : ''}
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Nomor Polisi Mobil</label>
+                                <input type="text" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false"
+                                    value="${trk.plateNumber || ''}"
+                                    oninput="updateTruckField('${trk.id}', 'plateNumber', this.value.toUpperCase())"
+                                    placeholder="Contoh: L 8979 VH"
+                                    class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold uppercase mono-font focus:border-emerald-600 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">No. Faktur / Surat Jalan</label>
+                                <input type="text" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false"
+                                    value="${trk.invoiceNumber || ''}"
+                                    oninput="updateTruckField('${trk.id}', 'invoiceNumber', this.value.toUpperCase())"
+                                    placeholder="Contoh: N030393789"
+                                    class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold uppercase mono-font focus:border-emerald-600 outline-none">
                             </div>
                         </div>
 
@@ -1518,8 +1573,9 @@
         function addNewTruckRow() {
             const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
             if (!activeRec) return;
+            const newId = `TRK_${Date.now()}_${activeRec.trucks.length + 1}`;
             activeRec.trucks.push({
-                id: `TRK_${Date.now()}_${activeRec.trucks.length + 1}`,
+                id: newId,
                 plateNumber: '',
                 invoiceNumber: '',
                 startTime: null,
@@ -1531,6 +1587,10 @@
             });
             saveRecords(activeRec);
             renderTruckRows(activeRec);
+            setTimeout(() => {
+                const inputs = document.querySelectorAll('#truckListContainer input[placeholder*="L 8979 VH"]');
+                if (inputs.length > 0) inputs[inputs.length - 1].focus();
+            }, 60);
         }
 
         function removeTruckRow(truckId) {
@@ -1547,7 +1607,10 @@
             const trk = activeRec.trucks.find(t => t.id === truckId);
             if (!trk) return;
             trk[field] = value;
-            saveRecords(activeRec);
+            clearTimeout(window.__truckSaveDebounce);
+            window.__truckSaveDebounce = setTimeout(() => {
+                saveRecords(activeRec);
+            }, 400);
         }
 
         function handleCheckOut() {

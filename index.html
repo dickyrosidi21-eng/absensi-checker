@@ -1909,6 +1909,60 @@
             }
         }
 
+        async function openLiveCamera(mode, vehicleIndex = null) {
+            cameraContext = { mode, vehicleIndex };
+            cameraFacingMode = (mode === 'checkin' || mode === 'checkout') ? 'user' : 'environment';
+
+            const titles = {
+                checkin: 'Kamera Selfie Check-In di Toko',
+                start: `Kamera Foto Fisik Mobil #${(vehicleIndex ?? 0) + 1} (Start)`,
+                stop: `Kamera Bukti Selesai Bongkar Mobil #${(vehicleIndex ?? 0) + 1} (Stop)`,
+                checkout: 'Kamera Selfie Check-Out Pulang'
+            };
+            const titleEl = document.getElementById('cameraModalTitle');
+            if (titleEl) titleEl.textContent = titles[mode] || 'Kamera Langsung';
+
+            document.getElementById('cameraModal').classList.remove('hidden');
+            await startCameraStream();
+        }
+
+        async function startCameraStream() {
+            const videoEl = document.getElementById('cameraVideoElement');
+            const fallbackBox = document.getElementById('cameraFallbackBox');
+            const shutterBtn = document.getElementById('captureShutterBtn');
+
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(t => t.stop());
+                cameraStream = null;
+            }
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                if (videoEl) videoEl.classList.add('hidden');
+                if (fallbackBox) fallbackBox.classList.remove('hidden');
+                if (shutterBtn) shutterBtn.classList.add('hidden');
+                return;
+            }
+
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: cameraFacingMode },
+                    audio: false
+                });
+                if (videoEl) {
+                    videoEl.srcObject = cameraStream;
+                    videoEl.classList.remove('hidden');
+                    await videoEl.play();
+                }
+                if (fallbackBox) fallbackBox.classList.add('hidden');
+                if (shutterBtn) shutterBtn.classList.remove('hidden');
+            } catch (err) {
+                console.warn('getUserMedia fallback:', err);
+                if (videoEl) videoEl.classList.add('hidden');
+                if (fallbackBox) fallbackBox.classList.remove('hidden');
+                if (shutterBtn) shutterBtn.classList.add('hidden');
+            }
+        }
+
         async function switchCameraFacing() {
             cameraFacingMode = cameraFacingMode === 'environment' ? 'user' : 'environment';
             await startCameraStream();

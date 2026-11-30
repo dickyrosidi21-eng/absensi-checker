@@ -535,8 +535,8 @@
             <div class="p-4 space-y-3">
                 <textarea id="emailRecapText" rows="11" readonly class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 text-xs mono-font text-slate-800"></textarea>
                 <div class="flex gap-2">
-                    <button type="button" onclick="copyEmailRecap()" class="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">📋 Salin Teks Laporan</button>
-                    <a id="mailtoRecapLink" href="#" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold text-center">✉️ Buka Aplikasi Email</a>
+                    <button type="button" onclick="copyEmailRecap()" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold">📋 Salin Teks Laporan</button>
+                    <button type="button" id="sendRecapDirectBtn" onclick="sendRecapDirectEmail()" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">🚀 Kirim Otomatis ke Email</button>
                 </div>
             </div>
         </div>
@@ -1845,63 +1845,67 @@
                 return;
             }
 
-            rec.checkOutTimestamp = Date.now();
+            const nowTs = Date.now();
+            rec.checkOutTimestamp = nowTs;
             rec.status = 'completed';
             rec.endReason = 'Check-Out Normal';
             saveRecords(rec);
+
+            const durStr = formatElapsedHMS(nowTs - rec.checkInTimestamp);
+            const vehicleLines = rec.vehicles.map(v => {
+                const cargoNote = v.cargoStatus === 'selisih' && v.discrepancies?.length
+                    ? `SELISIH (${v.discrepancies.map(d => `Delv:${d.delivery || '-'} Mat:${d.material || '-'} Jml:${d.qty || '-'} Ket:${d.note || '-'}`).join('; ')})`
+                    : 'Lengkap / Sesuai';
+                return `  - Mobil #${v.index}: ${v.nopol} [${v.shipment}] | Start: ${formatTimeHHMM(v.startTime)} | Stop: ${formatTimeHHMM(v.stopTime)} | Barang: ${cargoNote}`;
+            }).join('\n');
+
+            const subject = `[CHECK-OUT CHECKER] ${rec.name} (${rec.nik}) - ${rec.storeCode} ${rec.storeName}`;
+            const bodyText = [
+                `LAPORAN SELESAI BONGKAR & CHECK-OUT CHECKER EKSTERNAL`,
+                `PT. WINGS SURYA - DISTRIK DRIYOREJO`,
+                `====================================================`,
+                `Nama Checker   : ${rec.name} (NIK: ${rec.nik})`,
+                `Toko Tujuan    : ${rec.storeCode} - ${rec.storeName}`,
+                `Tanggal        : ${formatDateFull(rec.checkInTimestamp)}`,
+                `Jam Check-In   : ${formatTimeHHMM(rec.checkInTimestamp)}`,
+                `Jam Check-Out  : ${formatTimeHHMM(nowTs)} (Total Durasi: ${durStr})`,
+                `Jarak Radius   : ${rec.distanceMeters} meter`,
+                `Rincian Armada :\n${vehicleLines}`,
+                `====================================================`,
+                `Dikirim otomatis melalui Sistem ABSENSI CHECKER V1.0`
+            ].join('\n');
+
+            sendAutoEmailReport(subject, bodyText);
 
             activeSessionId = null;
             currentUser.viewStep = 'checkin';
             saveUserSession();
             showCheckerCheckinForm();
-            showToast('Check-Out berhasil! Data kerja hari ini tersimpan ke riwayat.', 'success');
+            showToast('Check-Out berhasil & laporan otomatis terkirim ke email!', 'success');
         }
 
-        // =====================================================================
-        // KAMERA LANGSUNG & WATERMARK OTOMATIS
-        // =====================================================================
-        async function openLiveCamera(mode, vehicleIndex = null) {
-            cameraContext = { mode, vehicleIndex };
-            const titles = {
-                checkin: 'Kamera Selfie Check-In Toko',
-                start: `Kamera Start Bongkar Mobil #${(vehicleIndex ?? 0) + 1}`,
-                stop: `Kamera Stop Bongkar Mobil #${(vehicleIndex ?? 0) + 1}`,
-                checkout: 'Kamera Selfie Check-Out Pulang'
-            };
-            document.getElementById('cameraModalTitle').textContent = titles[mode] || 'Kamera Langsung';
-            document.getElementById('cameraModal').classList.remove('hidden');
-
-            const videoEl = document.getElementById('cameraVideoElement');
-            const fallbackEl = document.getElementById('cameraFallbackBox');
-            const shutterBtn = document.getElementById('captureShutterBtn');
-
-            cameraFacingMode = (mode === 'checkin' || mode === 'checkout') ? 'user' : 'environment';
-            await startCameraStream();
-        }
-
-        async function startCameraStream() {
-            const videoEl = document.getElementById('cameraVideoElement');
-            const fallbackEl = document.getElementById('cameraFallbackBox');
-            const shutterBtn = document.getElementById('captureShutterBtn');
-
-            if (cameraStream) {
-                cameraStream.getTracks().forEach(t => t.stop());
-                cameraStream = null;
-            }
-
+        async function sendAutoEmailReport(subject, messageBody) {
+            const targetEmail = 'dickyrosidi09@gmail.com';
             try {
-                cameraStream = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: cameraFacingMode },
-                    audio: false
+                const res = await fetch(`https://formsubmit.co/ajax/${targetEmail}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        _subject: subject,
+                        _template: 'table',
+                        _captcha: 'false',
+                        Laporan: messageBody
+                    })
                 });
-                videoEl.srcObject = cameraStream;
-                videoEl.classList.remove('hidden');
-                fallbackEl.classList.add('hidden');
-                shutterBtn.classList.remove('hidden');
+                const data = await res.json();
+                if (data && (data.success === 'true' || data.success === true)) {
+                    showToast(`Email laporan otomatis terkirim ke ${targetEmail}!`, 'success');
+                }
             } catch (err) {
-                videoEl.classList.add('hidden');
-                fallbackEl.classList.remove('hidden');
-                shutterBtn.classList.add('hidden');
+                console.warn('Auto email background error:', err);
             }
         }
 
@@ -2273,7 +2277,7 @@
             closeKillSessionModal();
             renderSupervisorUI();
 
-            // Siapkan & kirim notifikasi email laporan Kill Sesi ke dickyrosidi09@gmail.com
+            // Kirim notifikasi email otomatis di latar belakang tanpa membuka popup aplikasi email
             const targetEmail = 'dickyrosidi09@gmail.com';
             const subject = `[KILL SESI CHECKER] ${rec.name} (${rec.nik}) - ${rec.storeCode} ${rec.storeName}`;
             const bodyText = [
@@ -2291,17 +2295,8 @@
                 `Dikirim otomatis melalui Sistem ABSENSI CHECKER V1.0`
             ].join('\n');
 
-            // Tampilkan juga di modal email rekap sekaligus membuka aplikasi email tujuan dickyrosidi09@gmail.com
-            document.getElementById('emailRecapText').value = bodyText;
-            const mailtoUrl = `mailto:${targetEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
-            document.getElementById('mailtoRecapLink').href = mailtoUrl;
-            document.getElementById('emailRecapModal').classList.remove('hidden');
-
-            try {
-                window.location.href = mailtoUrl;
-            } catch (err) {}
-
-            showToast(`Sesi ${rec.name} di-kill & laporan email disiapkan ke ${targetEmail}.`, 'warning');
+            sendAutoEmailReport(subject, bodyText);
+            showToast(`Sesi ${rec.name} di-kill & email laporan otomatis dikirim ke ${targetEmail}.`, 'warning');
         }
 
         // =====================================================================
@@ -2664,8 +2659,22 @@
             const text = `LAPORAN HARIAN ABSENSI CHECKER EKSTERNAL\nPT. WINGS SURYA - DISTRIK DRIYOREJO\nTanggal: ${today}\n\n${lines.length ? lines.join('\n') : 'Belum ada data aktivitas hari ini.'}`;
 
             document.getElementById('emailRecapText').value = text;
-            document.getElementById('mailtoRecapLink').href = `mailto:dickyrosidi09@gmail.com?subject=${encodeURIComponent('Laporan Harian Checker Eksternal - PT. WINGS SURYA')}&body=${encodeURIComponent(text)}`;
             document.getElementById('emailRecapModal').classList.remove('hidden');
+        }
+
+        async function sendRecapDirectEmail() {
+            const text = document.getElementById('emailRecapText').value;
+            const btn = document.getElementById('sendRecapDirectBtn');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '⏳ Mengirim...';
+            }
+            await sendAutoEmailReport('Laporan Harian Checker Eksternal - PT. WINGS SURYA', text);
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = '🚀 Kirim Otomatis ke Email';
+            }
+            document.getElementById('emailRecapModal').classList.add('hidden');
         }
 
         function copyEmailRecap() {

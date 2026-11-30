@@ -1877,11 +1877,10 @@
 
             sendAutoEmailReport(subject, bodyText, collectRecordPhotos(rec));
 
-            activeSessionId = null;
-            currentUser.viewStep = 'checkin';
-            saveUserSession();
-            showCheckerCheckinForm();
-            showToast('Check-Out berhasil & laporan beserta foto otomatis terkirim ke email!', 'success');
+            showToast('Check-Out berhasil & seluruh foto laporan otomatis terkirim ke email!', 'success');
+            setTimeout(() => {
+                logoutUser();
+            }, 900);
         }
 
         function dataUrlToBlob(dataUrl) {
@@ -1953,24 +1952,26 @@
 
                 let attachedCount = 0;
                 if (attachments && attachments.length > 0) {
-                    const dt = new DataTransfer();
                     attachments.forEach((att, idx) => {
                         if (att && att.dataUrl && att.dataUrl.startsWith('data:image')) {
+                            const dt = new DataTransfer();
                             const blob = dataUrlToBlob(att.dataUrl);
-                            const file = new File([blob], att.filename || `foto_${idx + 1}.jpg`, { type: 'image/jpeg' });
+                            const cleanName = att.filename || `foto_${idx + 1}.jpg`;
+                            const file = new File([blob], cleanName, { type: 'image/jpeg' });
                             dt.items.add(file);
+
+                            const fileInput = document.createElement('input');
+                            fileInput.type = 'file';
+                            // Nama field unik per foto agar FormSubmit melampirkan semua foto (tidak tertimpa file terakhir)
+                            fileInput.name = cleanName.replace(/\.jpg$/i, '');
+                            fileInput.files = dt.files;
+                            form.appendChild(fileInput);
                             attachedCount++;
                         }
                     });
 
-                    if (dt.files.length > 0) {
+                    if (attachedCount > 0) {
                         addHiddenInput('Lampiran_Foto', `${attachedCount} file foto bukti terlampir`);
-                        const fileInput = document.createElement('input');
-                        fileInput.type = 'file';
-                        fileInput.name = 'attachment';
-                        fileInput.multiple = true;
-                        fileInput.files = dt.files;
-                        form.appendChild(fileInput);
                     }
                 }
 

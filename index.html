@@ -542,6 +542,57 @@
         </div>
     </div>
 
+    <!-- =====================================================================
+         MODAL KONFIRMASI KILL SESI KABAG (WAJIB ISI KETERANGAN + EMAIL)
+    ===================================================================== -->
+    <div id="killSessionModal" class="hidden fixed inset-0 z-[70] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200">
+            <div class="p-4 sm:p-5 border-b border-red-100 bg-red-50 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-red-600 text-white flex items-center justify-center text-base shadow-sm">🛑</span>
+                    <div>
+                        <h3 class="text-sm sm:text-base font-extrabold text-red-950">Konfirmasi Kill Sesi Checker</h3>
+                        <p class="text-[11px] text-red-700">Wajib mengisi keterangan sebelum menghentikan sesi</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeKillSessionModal()" class="w-8 h-8 rounded-full bg-white border border-red-200 hover:bg-red-100 flex items-center justify-center text-xs font-bold text-red-800">✕</button>
+            </div>
+            <form onsubmit="confirmKillCheckerSession(event)" class="p-4 sm:p-5 space-y-4">
+                <input type="hidden" id="killTargetRecordId" value="">
+                <div id="killTargetInfoBox" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1"></div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Pilih Cepat Alasan Penghentian:</label>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="setKillReasonPreset('Checker Sakit di Lokasi')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-700 border border-slate-200 text-[11px] font-bold transition">🤒 Sakit</button>
+                        <button type="button" onclick="setKillReasonPreset('Izin Urusan Mendadak / Keluarga')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-700 border border-slate-200 text-[11px] font-bold transition">📋 Izin Mendadak</button>
+                        <button type="button" onclick="setKillReasonPreset('Bongkar Batal / Toko Tutup')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-700 border border-slate-200 text-[11px] font-bold transition">🏪 Toko Tutup / Batal</button>
+                        <button type="button" onclick="setKillReasonPreset('Lupa Check-Out / HP Bermasalah')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-700 border border-slate-200 text-[11px] font-bold transition">📱 Lupa Check-Out</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="killSessionReasonInput" class="block text-xs font-bold text-slate-700 mb-1.5">Keterangan Lengkap Mengapa Sesi Di-Kill *</label>
+                    <textarea id="killSessionReasonInput" rows="3" required placeholder="Contoh: Checker sakit perut mendadak sehingga tugas dihentikan dan digantikan..." class="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-red-500 focus:border-red-500 text-xs text-slate-800"></textarea>
+                </div>
+
+                <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-blue-900 flex items-start gap-2">
+                    <span>📧</span>
+                    <span>Laporan Kill Sesi beserta keterangannya akan otomatis dikirimkan/disiapkan ke email <strong>dickyrosidi09@gmail.com</strong>.</span>
+                </div>
+
+                <div class="flex items-center gap-2 pt-1">
+                    <button type="button" onclick="closeKillSessionModal()" class="flex-1 py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                        Batal
+                    </button>
+                    <button type="submit" class="flex-1 py-3 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shadow-lg shadow-red-600/25 transition">
+                        🛑 Kill Sesi & Kirim Email
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- TOAST NOTIFIKASI -->
     <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[90] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
 
@@ -2167,12 +2218,90 @@
         function killCheckerSession(recId) {
             const rec = records.find(r => r.id === recId);
             if (!rec) return;
+
+            document.getElementById('killTargetRecordId').value = rec.id;
+            document.getElementById('killSessionReasonInput').value = '';
+            document.getElementById('killTargetInfoBox').innerHTML = `
+                <div class="flex items-center justify-between">
+                    <span class="font-extrabold text-slate-900">${rec.name} (${rec.nik})</span>
+                    <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Check-In: ${formatTimeHHMM(rec.checkInTimestamp)}</span>
+                </div>
+                <p class="text-slate-600">Toko Tujuan: <strong>${rec.storeCode} - ${rec.storeName}</strong></p>
+                <p class="text-slate-500">Armada: ${rec.vehicles.map(v => `${v.nopol} (${v.shipment})`).join(', ')}</p>
+            `;
+            document.getElementById('killSessionModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('killSessionReasonInput').focus(), 100);
+        }
+
+        function closeKillSessionModal() {
+            document.getElementById('killSessionModal').classList.add('hidden');
+            document.getElementById('killTargetRecordId').value = '';
+            document.getElementById('killSessionReasonInput').value = '';
+        }
+
+        function setKillReasonPreset(text) {
+            const input = document.getElementById('killSessionReasonInput');
+            if (!input) return;
+            input.value = text;
+            input.focus();
+        }
+
+        function confirmKillCheckerSession(e) {
+            e.preventDefault();
+            const recId = document.getElementById('killTargetRecordId').value;
+            const reason = document.getElementById('killSessionReasonInput').value.trim();
+            if (!reason) {
+                showToast('Harap isi keterangan alasan mengapa sesi ini di-kill!', 'error');
+                return;
+            }
+
+            const rec = records.find(r => r.id === recId);
+            if (!rec) {
+                closeKillSessionModal();
+                return;
+            }
+
+            const nowTs = Date.now();
+            const durStr = formatElapsedHMS(nowTs - rec.checkInTimestamp);
             rec.status = 'killed';
-            rec.checkOutTimestamp = Date.now();
-            rec.endReason = `Dihentikan (Kill) oleh ${currentUser.name}`;
+            rec.checkOutTimestamp = nowTs;
+            rec.killReason = reason;
+            rec.killedBy = `${currentUser.name} (${currentUser.nik})`;
+            rec.endReason = `Dihentikan (Kill) oleh ${currentUser.name} • Alasan: ${reason}`;
             saveRecords(rec);
+
+            closeKillSessionModal();
             renderSupervisorUI();
-            showToast(`Sesi aktif ${rec.name} telah dihentikan dan dipindahkan ke Riwayat.`, 'warning');
+
+            // Siapkan & kirim notifikasi email laporan Kill Sesi ke dickyrosidi09@gmail.com
+            const targetEmail = 'dickyrosidi09@gmail.com';
+            const subject = `[KILL SESI CHECKER] ${rec.name} (${rec.nik}) - ${rec.storeCode} ${rec.storeName}`;
+            const bodyText = [
+                `LAPORAN PENGHENTIAN SESI (KILL SESI) CHECKER EKSTERNAL`,
+                `PT. WINGS SURYA - DISTRIK DRIYOREJO`,
+                `====================================================`,
+                `Nama Checker   : ${rec.name} (NIK: ${rec.nik})`,
+                `Toko Tujuan    : ${rec.storeCode} - ${rec.storeName}`,
+                `Jam Check-In   : ${formatTimeHHMM(rec.checkInTimestamp)}`,
+                `Jam Dihentikan : ${formatTimeHHMM(nowTs)} (Durasi: ${durStr})`,
+                `Armada Mobil   : ${rec.vehicles.map(v => `${v.nopol} [${v.shipment}]`).join(', ')}`,
+                `Dihentikan Oleh: ${currentUser.name} (NIK: ${currentUser.nik})`,
+                `Alasan / Ket.  : ${reason}`,
+                `====================================================`,
+                `Dikirim otomatis melalui Sistem ABSENSI CHECKER V1.0`
+            ].join('\n');
+
+            // Tampilkan juga di modal email rekap sekaligus membuka aplikasi email tujuan dickyrosidi09@gmail.com
+            document.getElementById('emailRecapText').value = bodyText;
+            const mailtoUrl = `mailto:${targetEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
+            document.getElementById('mailtoRecapLink').href = mailtoUrl;
+            document.getElementById('emailRecapModal').classList.remove('hidden');
+
+            try {
+                window.location.href = mailtoUrl;
+            } catch (err) {}
+
+            showToast(`Sesi ${rec.name} di-kill & laporan email disiapkan ke ${targetEmail}.`, 'warning');
         }
 
         // =====================================================================
@@ -2241,9 +2370,10 @@
                                         <span class="text-[11px] text-slate-500">${formatDateFull(rec.checkInTimestamp)}</span>
                                     </div>
                                     <h4 class="text-sm font-extrabold text-slate-900 truncate">${rec.name} (${rec.nik})</h4>
-                                    <p class="text-xs text-slate-600 truncate">Toko: <strong>${rec.storeCode} - ${rec.storeName}</strong></p>
-                                    <p class="text-[11px] text-slate-500">Masuk: ${formatTimeHHMM(rec.checkInTimestamp)} • Pulang: ${formatTimeHHMM(rec.checkOutTimestamp)} • Durasi: <strong>${dur}</strong></p>
-                                </div>
+                    <p class="text-xs text-slate-600 truncate">Toko: <strong>${rec.storeCode} - ${rec.storeName}</strong></p>
+                    <p class="text-[11px] text-slate-500">Masuk: ${formatTimeHHMM(rec.checkInTimestamp)} • Pulang: ${formatTimeHHMM(rec.checkOutTimestamp)} • Durasi: <strong>${dur}</strong></p>
+                    ${rec.status === 'killed' && rec.endReason ? `<p class="text-[11px] font-bold text-red-700">🛑 ${rec.endReason}</p>` : ''}
+                </div>
                                 <div class="flex items-center gap-2 shrink-0">
                                     ${isSup ? `
                                         <button type="button" onclick="event.stopPropagation(); deleteHistoryRecord('${rec.id}')" title="Hapus Riwayat" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold">
@@ -2278,6 +2408,13 @@
 
             const body = document.getElementById('historyDetailBody');
             body.innerHTML = `
+                ${rec.status === 'killed' && rec.endReason ? `
+                    <div class="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-900 space-y-1">
+                        <p class="font-extrabold">🛑 STATUS SESI: DIHENTIKAN (KILL SESI)</p>
+                        <p>${rec.endReason}</p>
+                    </div>
+                ` : ''}
+
                 <!-- Ringkasan Kerja -->
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
                     <div>
@@ -2522,12 +2659,12 @@
         function openEmailRecapModal() {
             const today = formatDateFull(Date.now());
             const lines = records.map((r, i) =>
-                `${i + 1}. ${r.name} (${r.nik}) | Toko: ${r.storeCode} - ${r.storeName} | Status: ${r.status.toUpperCase()} | In: ${formatTimeHHMM(r.checkInTimestamp)} | Out: ${formatTimeHHMM(r.checkOutTimestamp)} | Armada: ${r.vehicles.length} Mobil`
+                `${i + 1}. ${r.name} (${r.nik}) | Toko: ${r.storeCode} - ${r.storeName} | Status: ${r.status.toUpperCase()}${r.killReason ? ` (${r.killReason})` : ''} | In: ${formatTimeHHMM(r.checkInTimestamp)} | Out: ${formatTimeHHMM(r.checkOutTimestamp)} | Armada: ${r.vehicles.length} Mobil`
             );
             const text = `LAPORAN HARIAN ABSENSI CHECKER EKSTERNAL\nPT. WINGS SURYA - DISTRIK DRIYOREJO\nTanggal: ${today}\n\n${lines.length ? lines.join('\n') : 'Belum ada data aktivitas hari ini.'}`;
 
             document.getElementById('emailRecapText').value = text;
-            document.getElementById('mailtoRecapLink').href = `mailto:?subject=${encodeURIComponent('Laporan Harian Checker Eksternal - PT. WINGS SURYA')}&body=${encodeURIComponent(text)}`;
+            document.getElementById('mailtoRecapLink').href = `mailto:dickyrosidi09@gmail.com?subject=${encodeURIComponent('Laporan Harian Checker Eksternal - PT. WINGS SURYA')}&body=${encodeURIComponent(text)}`;
             document.getElementById('emailRecapModal').classList.remove('hidden');
         }
 

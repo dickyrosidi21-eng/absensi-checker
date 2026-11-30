@@ -2511,14 +2511,23 @@
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+        // Konfigurasi Firebase Project: absensi-checker
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyCzLf4QDds01Scviyat0_CKHVcdkAncXss",
+            authDomain: "absensi-checker.firebaseapp.com",
+            projectId: "absensi-checker",
+            storageBucket: "absensi-checker.firebasestorage.app",
+            messagingSenderId: "656422931509",
+            appId: "1:656422931509:web:0f21728fa536d49340357c",
+            measurementId: "G-PH1W67Q1QK"
+        };
+
         async function initCloudSync() {
             const badge = document.getElementById('cloudSyncBadge');
             try {
-                if (typeof __firebase_config === 'undefined') {
-                    if (badge) badge.textContent = '● Mode Lokal';
-                    return;
-                }
-                const firebaseConfig = JSON.parse(__firebase_config);
+                const firebaseConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
+                    ? JSON.parse(__firebase_config)
+                    : DEFAULT_FIREBASE_CONFIG;
                 const appId = typeof __app_id !== 'undefined' ? __app_id : 'absensi-checker-wings-sby';
 
                 const app = initializeApp(firebaseConfig);

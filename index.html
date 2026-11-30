@@ -478,32 +478,53 @@
 
         <!-- CARD STEP 2: SESI AKTIF, PROGRES BONGKAR PER MOBIL & CHECK-OUT -->
         <div id="checkerActiveSessionCard" class="hidden space-y-5">
-            <!-- Banner Status Aktif -->
-            <div class="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-3xl p-5 sm:p-6 text-white shadow-lg">
-                <div class="flex items-start justify-between gap-3 flex-wrap">
+            <!-- Kartu Timer Hijau Live Sharelok -->
+            <div class="rounded-3xl p-5 sm:p-6 text-white shadow-xl bg-gradient-to-br from-emerald-700 via-emerald-800 to-teal-900 space-y-4">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-[11px] font-extrabold uppercase">
+                        <span class="w-2 h-2 rounded-full bg-emerald-300 animate-ping"></span> Live Sharelok Aktif
+                    </span>
+                    <span id="activeSessionRadiusBadge" class="px-3 py-1 rounded-full text-[11px] font-extrabold bg-emerald-500 text-white">
+                        Dalam Radius
+                    </span>
+                </div>
+
+                <div id="activeSessionOutRadiusWarning" class="hidden p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-between gap-2 text-xs">
+                    <span>📍 Peringatan: Posisi berada di luar radius 100m toko</span>
+                    <span id="activeSessionOutRadiusDist" class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-extrabold mono-font shrink-0">0m</span>
+                </div>
+
+                <div>
+                    <p class="text-[11px] uppercase tracking-wider text-emerald-200 font-bold">Total Durasi di Toko (Berjalan dari 00:00:00)</p>
+                    <p id="activeSessionTimer" class="text-3xl sm:text-4xl font-extrabold mono-font tracking-wider mt-1">00 : 00 : 00</p>
+                    <p id="activeSessionStoreTitle" class="text-xs text-emerald-100 mt-1.5">Toko Tujuan: -</p>
+                </div>
+
+                <div class="pt-3 border-t border-white/15 grid grid-cols-3 gap-2 text-xs">
                     <div>
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-bold">
-                            <span class="w-2 h-2 rounded-full bg-emerald-300 animate-ping"></span>
-                            SEDANG BERTUGAS (LIVE)
-                        </span>
-                        <h2 id="activeSessionStoreTitle" class="text-lg sm:text-xl font-extrabold mt-1.5">-</h2>
-                        <p id="activeSessionMeta" class="text-xs text-emerald-100 mt-0.5">-</p>
+                        <p class="text-[11px] text-emerald-200">Jam Check-In</p>
+                        <p id="activeSessionCheckInTime" class="font-extrabold mt-0.5">-</p>
                     </div>
-                    <div class="bg-black/20 backdrop-blur-sm px-4 py-2.5 rounded-2xl text-right">
-                        <p class="text-[10px] uppercase tracking-wider text-emerald-200 font-bold">Durasi Kerja</p>
-                        <p id="activeSessionTimer" class="mono-font text-lg sm:text-xl font-extrabold">00 : 00 : 00</p>
+                    <div>
+                        <p class="text-[11px] text-emerald-200">Progres Bongkar</p>
+                        <p id="activeSessionProgressText" class="font-extrabold mt-0.5">0 / 1 Mobil</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-emerald-200">Jarak Toko</p>
+                        <p id="activeSessionDistanceText" class="font-extrabold mt-0.5">0 m</p>
                     </div>
                 </div>
             </div>
 
-            <!-- Daftar Mobil Bongkar -->
+            <!-- Tahap 2: Start & Stop Bongkar per Mobil -->
             <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
-                <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-start justify-between gap-2 flex-wrap">
                     <div>
-                        <h3 class="text-base sm:text-lg font-extrabold text-slate-900">🚚 Progres Bongkar Armada Mobil</h3>
-                        <p class="text-xs text-slate-500">Isi nomor polisi, No. Faktur/SJ, foto <strong>Start Bongkar</strong> & <strong>Stop Selesai</strong> per mobil.</p>
+                        <span class="inline-block px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-extrabold uppercase">Tahap 2 • Proses Bongkar Armada</span>
+                        <h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">Start & Stop Bongkar per Mobil</h3>
+                        <p class="text-xs text-slate-500">Ambil foto mobil via kamera langsung dan klik START saat mulai bongkar. Setelah selesai, ambil foto stop, isi keterangan barang & klik Selesai Bongkar.</p>
                     </div>
-                    <button type="button" onclick="addNewTruckRow()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition">
+                    <button type="button" onclick="addNewTruckRow()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition shrink-0">
                         + Tambah Mobil
                     </button>
                 </div>
@@ -514,36 +535,32 @@
             </div>
 
             <!-- Section Check-Out (Hanya muncul setelah seluruh mobil selesai bongkar) -->
-            <div id="checkOutSectionCard" class="hidden bg-white rounded-3xl shadow-sm border-2 border-amber-400 p-5 sm:p-6 space-y-4">
+            <div id="checkOutSectionCard" class="hidden bg-white rounded-3xl shadow-sm border-2 border-emerald-500 p-5 sm:p-6 space-y-4">
                 <div>
-                    <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">
-                        TAHAP AKHIR • CHECK-OUT PULANG
+                    <span class="inline-block px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold uppercase">
+                        Tahap 3 • Absensi Pulang (Check-Out)
                     </span>
                     <h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">Foto Selfie Check-Out & Kirim Laporan</h3>
-                    <p class="text-xs text-slate-500">Seluruh mobil telah selesai bongkar. Silakan ambil foto selfie pulang untuk menyelesaikan tugas.</p>
+                    <p class="text-xs text-slate-500">Seluruh mobil telah selesai bongkar. Silakan ambil foto selfie pulang untuk mengakhiri sesi kerja dan mematikan Live Sharelok.</p>
                 </div>
 
-                <div class="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50">
-                    <div id="checkOutSelfiePreviewBox" class="w-28 h-28 rounded-2xl bg-slate-200 flex items-center justify-center text-slate-400 text-xs text-center overflow-hidden shrink-0 border border-slate-300">
-                        Belum ada foto
-                    </div>
-                    <div class="flex-1 text-center sm:text-left space-y-2">
-                        <p class="text-xs text-slate-600">Ambil foto selfie akhir setelah seluruh proses bongkar barang di toko selesai.</p>
-                        <button type="button" onclick="openLiveCamera('checkout_selfie')" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold inline-flex items-center gap-2 transition">
-                            <span>📸</span>
-                            <span>Ambil Selfie Check-Out</span>
-                        </button>
-                    </div>
+                <div id="checkOutSelfiePreviewBox" class="w-full h-52 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center text-center p-4 overflow-hidden">
+                    <span class="text-2xl mb-1">🤳</span>
+                    <p class="text-xs font-bold text-slate-600">Belum ada foto selfie Check-Out</p>
                 </div>
 
-                <button type="button" onclick="handleCheckOut()" class="w-full py-3.5 px-5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-amber-600/25 transition">
+                <button type="button" onclick="openLiveCamera('checkout_selfie')" class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                    📷 Buka Kamera Selfie Check-Out
+                </button>
+
+                <button type="button" onclick="handleCheckOut()" class="w-full py-4 px-5 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm sm:text-base shadow-lg transition">
                     🏁 Check-Out & Selesaikan Tugas Hari Ini
                 </button>
             </div>
 
             <!-- Pesan pengingat saat belum semua mobil selesai -->
             <div id="checkOutPendingNotice" class="p-4 rounded-2xl bg-slate-200/80 border border-slate-300 text-center text-xs font-semibold text-slate-600">
-                Tombol Check-Out akan otomatis muncul setelah seluruh mobil selesai bongkar (foto Start & Stop terisi).
+                Tombol Check-Out akan otomatis muncul setelah seluruh mobil selesai bongkar.
             </div>
         </div>
     </section>
@@ -1627,11 +1644,302 @@
             document.getElementById('checkerCheckInCard').classList.add('hidden');
             document.getElementById('checkerActiveSessionCard').classList.remove('hidden');
 
-            document.getElementById('activeSessionStoreTitle').textContent = `${rec.storeCode} - ${rec.storeName}`;
-            document.getElementById('activeSessionMeta').textContent = `Check-In: ${formatTimeHHMM(rec.checkInTimestamp)} • Jarak Radius: ${rec.distanceMeters}m (${rec.isWithinRadius ? 'Dalam Radius' : 'Luar Radius'})`;
+            const trucks = rec.trucks || [];
+            const doneCount = trucks.filter(t => !!t.stopTime).length;
+            const inRadius = !!rec.isWithinRadius;
+
+            const radiusBadge = document.getElementById('activeSessionRadiusBadge');
+            if (radiusBadge) {
+                radiusBadge.className = `px-3 py-1 rounded-full text-[11px] font-extrabold ${inRadius ? 'bg-emerald-500 text-white' : 'bg-amber-500 text-slate-950'}`;
+                radiusBadge.textContent = inRadius ? `Dalam Radius (${rec.distanceMeters}m)` : `Luar Radius (${rec.distanceMeters}m)`;
+            }
+
+            const outWarn = document.getElementById('activeSessionOutRadiusWarning');
+            const outDist = document.getElementById('activeSessionOutRadiusDist');
+            if (outWarn && outDist) {
+                if (!inRadius) {
+                    outWarn.classList.remove('hidden');
+                    outDist.textContent = `${rec.distanceMeters}m`;
+                } else {
+                    outWarn.classList.add('hidden');
+                }
+            }
+
+            document.getElementById('activeSessionStoreTitle').innerHTML = `Toko Tujuan: <strong>${rec.storeCode} - ${rec.storeName}</strong>`;
+            document.getElementById('activeSessionCheckInTime').textContent = formatTimeHHMM(rec.checkInTimestamp);
+            document.getElementById('activeSessionProgressText').textContent = `${doneCount} / ${trucks.length} Mobil`;
+            document.getElementById('activeSessionDistanceText').textContent = `${rec.distanceMeters} m`;
             document.getElementById('activeSessionTimer').textContent = formatElapsedHMS(Date.now() - rec.checkInTimestamp);
 
             renderTruckRows(rec);
+        }
+
+        function renderTruckRows(rec) {
+            const container = document.getElementById('truckListContainer');
+            if (!container) return;
+
+            const trucks = rec.trucks || [];
+            const doneCount = trucks.filter(t => !!t.stopTime).length;
+            const allTrucksFinished = trucks.length > 0 && doneCount === trucks.length;
+
+            const progEl = document.getElementById('activeSessionProgressText');
+            if (progEl) progEl.textContent = `${doneCount} / ${trucks.length} Mobil`;
+
+            const checkOutCard = document.getElementById('checkOutSectionCard');
+            const pendingNotice = document.getElementById('checkOutPendingNotice');
+            if (checkOutCard && pendingNotice) {
+                if (allTrucksFinished) {
+                    checkOutCard.classList.remove('hidden');
+                    pendingNotice.classList.add('hidden');
+                } else {
+                    checkOutCard.classList.add('hidden');
+                    pendingNotice.classList.remove('hidden');
+                }
+            }
+
+            container.innerHTML = trucks.map((trk, idx) => {
+                const isStarted = !!trk.startTime;
+                const isStopped = !!trk.stopTime;
+                const cargoStatus = trk.cargoStatus || (trk.itemCondition && trk.itemCondition !== 'Barang Lengkap / Sesuai' ? 'selisih' : 'lengkap');
+                const discrepancies = Array.isArray(trk.discrepancies) ? trk.discrepancies : [];
+
+                // 1. TAHAP MENUNGGU START BONGKAR
+                if (!isStarted) {
+                    return `
+                        <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <span class="text-[11px] font-extrabold text-blue-700 uppercase">MOBIL #${idx + 1} • MENU START BONGKAR</span>
+                                    <h4 class="text-sm font-extrabold text-slate-900 mono-font">${trk.plateNumber || '-'} <span class="text-slate-500 font-normal">(${trk.invoiceNumber || '-'})</span></h4>
+                                </div>
+                                ${trucks.length > 1 ? `
+                                    <button type="button" onclick="removeTruckRow('${trk.id}')" class="text-xs font-bold text-red-600 hover:underline">Hapus</button>
+                                ` : `<span class="text-[11px] font-bold text-slate-500">Menunggu Start</span>`}
+                            </div>
+
+                            ${(!trk.plateNumber || !trk.invoiceNumber) ? `
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <input type="text" value="${trk.plateNumber || ''}" oninput="updateTruckField('${trk.id}', 'plateNumber', this.value.toUpperCase())"
+                                        placeholder="Nopol Mobil (Misal: L 8069 VH)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold uppercase mono-font">
+                                    <input type="text" maxlength="10" value="${trk.invoiceNumber || ''}" oninput="updateTruckField('${trk.id}', 'invoiceNumber', this.value.toUpperCase().replace(/\\s+/g, ''))"
+                                        placeholder="No. Shipment 10 Digit" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold uppercase mono-font">
+                                </div>
+                            ` : ''}
+
+                            ${trk.startPhoto ? `
+                                <div class="relative rounded-2xl overflow-hidden border border-slate-300 bg-black h-48">
+                                    <img src="${trk.startPhoto}" onclick="openPhotoLightbox('${trk.startPhoto}', 'Foto Start Bongkar Mobil #${idx + 1} (${trk.plateNumber})')" class="w-full h-full object-cover cursor-zoom-in">
+                                </div>
+                            ` : `
+                                <div class="p-4 rounded-2xl border-2 border-dashed border-slate-300 bg-white text-center text-xs text-slate-500">
+                                    Belum ada foto fisik mobil. Ambil foto via kamera langsung sebelum START.
+                                </div>
+                            `}
+
+                            <button type="button" onclick="openLiveCamera('truck_start', '${trk.id}')" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+                                <span>📷</span><span>Buka Kamera Start</span>
+                            </button>
+                            <button type="button" onclick="startTruckUnloading('${trk.id}')" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow transition">
+                                ▶️ START BONGKAR MOBIL #${idx + 1}
+                            </button>
+                        </div>
+                    `;
+                }
+
+                // 2. TAHAP SEDANG BONGKAR -> PILIH BARANG LENGKAP/SELISIH + FOTO STOP + SELESAI BONGKAR
+                if (!isStopped) {
+                    const discRows = discrepancies.map((item, dIdx) => `
+                        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-extrabold text-amber-900">Item Selisih #${dIdx + 1}</span>
+                                <button type="button" onclick="removeTruckDiscrepancyRow('${trk.id}', ${dIdx})" class="text-[11px] font-bold text-red-600">Hapus</button>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="text" value="${item.delivery || ''}" oninput="updateTruckDiscrepancyField('${trk.id}', ${dIdx}, 'delivery', this.value)" placeholder="No. Delivery" class="px-2.5 py-1.5 rounded-lg border border-amber-300 text-xs bg-white">
+                                <input type="text" value="${item.material || ''}" oninput="updateTruckDiscrepancyField('${trk.id}', ${dIdx}, 'material', this.value)" placeholder="Kode Material" class="px-2.5 py-1.5 rounded-lg border border-amber-300 text-xs bg-white">
+                                <input type="text" value="${item.qty || ''}" oninput="updateTruckDiscrepancyField('${trk.id}', ${dIdx}, 'qty', this.value)" placeholder="Jml (Contoh: 5 BOX)" class="px-2.5 py-1.5 rounded-lg border border-amber-300 text-xs bg-white">
+                                <input type="text" value="${item.note || ''}" oninput="updateTruckDiscrepancyField('${trk.id}', ${dIdx}, 'note', this.value)" placeholder="Ket (Rusak/Kurang/Lebih)" class="px-2.5 py-1.5 rounded-lg border border-amber-300 text-xs bg-white">
+                            </div>
+                        </div>
+                    `).join('');
+
+                    return `
+                        <div class="p-4 rounded-2xl border-2 border-blue-200 bg-blue-50/40 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <span class="text-[11px] font-extrabold text-blue-700 uppercase">MOBIL #${idx + 1} • SEDANG BONGKAR</span>
+                                    <h4 class="text-sm font-extrabold text-slate-900 mono-font">${trk.plateNumber} <span class="text-slate-500 font-normal">(${trk.invoiceNumber})</span></h4>
+                                    <p class="text-[11px] text-slate-600">Mulai Bongkar: <strong>${formatTimeHHMM(trk.startTime)}</strong></p>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-full bg-blue-600 text-white text-[10px] font-extrabold animate-pulse shrink-0">PROSES BONGKAR</span>
+                            </div>
+
+                            <!-- Status Kondisi Barang -->
+                            <div class="space-y-2">
+                                <label class="block text-xs font-bold text-slate-700">Status Kondisi Barang Bongkar *</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button type="button" onclick="setTruckCargoStatus('${trk.id}', 'lengkap')" class="py-2.5 px-3 rounded-xl text-xs font-bold border transition ${cargoStatus === 'lengkap' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50'}">
+                                        ✅ Barang Lengkap / Sesuai
+                                    </button>
+                                    <button type="button" onclick="setTruckCargoStatus('${trk.id}', 'selisih')" class="py-2.5 px-3 rounded-xl text-xs font-bold border transition ${cargoStatus === 'selisih' ? 'bg-amber-600 text-white border-amber-600 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50'}">
+                                        ⚠️ Ada Selisih / Rusak
+                                    </button>
+                                </div>
+                            </div>
+
+                            ${cargoStatus === 'selisih' ? `
+                                <div class="space-y-2">
+                                    ${discRows}
+                                    <button type="button" onclick="addTruckDiscrepancyRow('${trk.id}')" class="w-full py-2 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold transition">
+                                        + Tambah Baris Barang Selisih
+                                    </button>
+                                </div>
+                            ` : ''}
+
+                            ${trk.stopPhoto ? `
+                                <div class="relative rounded-2xl overflow-hidden border border-slate-300 bg-black h-48">
+                                    <img src="${trk.stopPhoto}" onclick="openPhotoLightbox('${trk.stopPhoto}', 'Foto Stop Bongkar Mobil #${idx + 1} (${trk.plateNumber})')" class="w-full h-full object-cover cursor-zoom-in">
+                                </div>
+                            ` : `
+                                <div class="p-4 rounded-2xl border-2 border-dashed border-slate-300 bg-white text-center text-xs text-slate-500">
+                                    Ambil foto pintu box kosong / bukti selesai bongkar sebelum klik STOP.
+                                </div>
+                            `}
+
+                            <button type="button" onclick="openLiveCamera('truck_stop', '${trk.id}')" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+                                <span>📷</span><span>Buka Kamera Stop Bongkar</span>
+                            </button>
+                            <button type="button" onclick="stopTruckUnloading('${trk.id}')" class="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow transition">
+                                ⏹️ SELESAI BONGKAR MOBIL #${idx + 1}
+                            </button>
+                        </div>
+                    `;
+                }
+
+                // 3. MOBIL SUDAH SELESAI BONGKAR
+                const discSummary = cargoStatus === 'selisih' && discrepancies.length
+                    ? `<div class="p-2.5 rounded-xl bg-amber-100/80 text-amber-900 text-[11px] font-bold">
+                        ⚠️ BARANG SELISIH (${discrepancies.map(d => `Delv: ${d.delivery || '-'} | Mat: ${d.material || '-'} | Jml: ${d.qty || '-'} | Ket: ${d.note || '-'}`).join('; ')})
+                       </div>`
+                    : `<div class="p-2 rounded-xl bg-emerald-100/70 text-emerald-800 text-[11px] font-bold">✅ Barang Lengkap & Sesuai</div>`;
+
+                return `
+                    <div class="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-sm font-extrabold text-emerald-900 mono-font">Mobil #${idx + 1}: ${trk.plateNumber} <span class="text-slate-500 font-normal">(${trk.invoiceNumber})</span></h4>
+                            <span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold">SELESAI</span>
+                        </div>
+                        ${discSummary}
+                        <p class="text-xs text-slate-600">Start: <strong>${formatTimeHHMM(trk.startTime)}</strong> • Stop: <strong>${formatTimeHHMM(trk.stopTime)}</strong></p>
+                        <div class="flex gap-2">
+                            ${trk.startPhoto ? `<button type="button" onclick="openPhotoLightbox('${trk.startPhoto}', 'Foto Start Mobil #${idx + 1} (${trk.plateNumber})')" class="px-3 py-1.5 rounded-xl bg-white border border-emerald-300 text-emerald-800 text-xs font-bold">📷 Foto Start</button>` : ''}
+                            ${trk.stopPhoto ? `<button type="button" onclick="openPhotoLightbox('${trk.stopPhoto}', 'Foto Stop Mobil #${idx + 1} (${trk.plateNumber})')" class="px-3 py-1.5 rounded-xl bg-white border border-blue-300 text-blue-800 text-xs font-bold">📷 Foto Stop</button>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function startTruckUnloading(truckId) {
+            const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
+            if (!activeRec) return;
+            const trk = activeRec.trucks.find(t => t.id === truckId);
+            if (!trk) return;
+
+            if (!trk.plateNumber?.trim() || !trk.invoiceNumber?.trim()) {
+                showToast('Lengkapi Nopol Mobil dan No. Shipment terlebih dahulu!', 'error');
+                return;
+            }
+            if (!trk.startPhoto) {
+                showToast('Ambil foto fisik mobil via kamera terlebih dahulu sebelum START!', 'error');
+                return;
+            }
+
+            trk.startTime = Date.now();
+            saveRecords(activeRec);
+            renderTruckRows(activeRec);
+            showToast(`Mobil ${trk.plateNumber} mulai bongkar!`, 'success');
+        }
+
+        function setTruckCargoStatus(truckId, status) {
+            const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
+            if (!activeRec) return;
+            const trk = activeRec.trucks.find(t => t.id === truckId);
+            if (!trk) return;
+
+            trk.cargoStatus = status;
+            if (status === 'selisih') {
+                if (!Array.isArray(trk.discrepancies) || trk.discrepancies.length === 0) {
+                    trk.discrepancies = [{ delivery: '', material: '', qty: '', note: '' }];
+                }
+                trk.itemCondition = 'Ada Selisih / Rusak';
+            } else {
+                trk.itemCondition = 'Barang Lengkap / Sesuai';
+            }
+            saveRecords(activeRec);
+            renderTruckRows(activeRec);
+        }
+
+        function addTruckDiscrepancyRow(truckId) {
+            const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
+            if (!activeRec) return;
+            const trk = activeRec.trucks.find(t => t.id === truckId);
+            if (!trk) return;
+            if (!Array.isArray(trk.discrepancies)) trk.discrepancies = [];
+            trk.discrepancies.push({ delivery: '', material: '', qty: '', note: '' });
+            saveRecords(activeRec);
+            renderTruckRows(activeRec);
+        }
+
+        function removeTruckDiscrepancyRow(truckId, dIdx) {
+            const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
+            if (!activeRec) return;
+            const trk = activeRec.trucks.find(t => t.id === truckId);
+            if (!trk || !Array.isArray(trk.discrepancies)) return;
+            trk.discrepancies.splice(dIdx, 1);
+            saveRecords(activeRec);
+            renderTruckRows(activeRec);
+        }
+
+        function updateTruckDiscrepancyField(truckId, dIdx, field, val) {
+            const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
+            if (!activeRec) return;
+            const trk = activeRec.trucks.find(t => t.id === truckId);
+            if (!trk || !trk.discrepancies?.[dIdx]) return;
+            trk.discrepancies[dIdx][field] = val;
+            clearTimeout(window.__truckSaveDebounce);
+            window.__truckSaveDebounce = setTimeout(() => {
+                saveRecords(activeRec);
+            }, 400);
+        }
+
+        function stopTruckUnloading(truckId) {
+            const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
+            if (!activeRec) return;
+            const trk = activeRec.trucks.find(t => t.id === truckId);
+            if (!trk) return;
+
+            if (!trk.stopPhoto) {
+                showToast('Ambil foto bukti selesai bongkar terlebih dahulu!', 'error');
+                return;
+            }
+
+            const cargoStatus = trk.cargoStatus || 'lengkap';
+            if (cargoStatus === 'selisih') {
+                const validItem = (trk.discrepancies || []).some(d => d.delivery || d.material || d.qty || d.note);
+                if (!validItem) {
+                    showToast('Isi minimal satu rincian barang selisih/rusak!', 'error');
+                    return;
+                }
+                trk.itemCondition = `SELISIH (${trk.discrepancies.map(d => `Delv:${d.delivery || '-'} Mat:${d.material || '-'} Jml:${d.qty || '-'} Ket:${d.note || '-'}`).join('; ')})`;
+            } else {
+                trk.itemCondition = 'Barang Lengkap / Sesuai';
+            }
+
+            trk.stopTime = Date.now();
+            saveRecords(activeRec);
+            renderTruckRows(activeRec);
+            showToast(`Mobil ${trk.plateNumber} selesai dibongkar!`, 'success');
         }
 
         function renderTruckRows(rec) {
@@ -1910,15 +2218,13 @@
                     if (trk) {
                         if (cameraCaptureContext === 'truck_start') {
                             trk.startPhoto = dataUrl;
-                            if (!trk.startTime) trk.startTime = Date.now();
                         } else {
                             if (!trk.startTime) {
-                                showToast('Ambil foto Start Bongkar terlebih dahulu!', 'error');
+                                showToast('Klik START BONGKAR terlebih dahulu!', 'error');
                                 closeLiveCamera();
                                 return;
                             }
                             trk.stopPhoto = dataUrl;
-                            trk.stopTime = Date.now();
                         }
                         saveRecords(activeRec);
                         renderTruckRows(activeRec);

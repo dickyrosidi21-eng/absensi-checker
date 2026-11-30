@@ -552,13 +552,12 @@
         // 1. MASTER DATA CHECKER EKSTERNAL
         const CHECKER_MASTER = {
             "518945": "SYAIFUDDIN ZUHRI",
+            "520777": "FEBRI BAYU RIYANTAKA",
+            "522096": "MOHAMMAD FIKRI ABDUL GYMNASTIAR",
+            "521940": "NIKKO SANDERRA",
+            "522766": "DIMAS TEGUH PRASETYO",
             "522598": "TIO ALVIANDO",
-            "522599": "M. ANDREAN",
-            "522600": "ACHMAD FAUZI",
-            "522601": "DIMAS PRASETYO",
-            "522602": "RENDY KURNIAWAN",
-            "522603": "BAGUS SAPUTRA",
-            "522604": "HENDRA WIJAYA"
+            "522599": "M. ANDREAN"
         };
 
         // 2. MASTER DATA KABAG
@@ -569,14 +568,27 @@
 
         // 3. MASTER DATA TOKO TUJUAN BONGKAR
         const STORES = [
-            { code: "708722", name: "ALFAMIDI SURABAYA (SBZ1)", lat: -7.257472, lng: 112.752088 },
-            { code: "708723", name: "INDOMARET DC SIDOARJO (SDZ1)", lat: -7.447800, lng: 112.718300 },
-            { code: "708724", name: "SUPERINDO GRESIK (GRZ1)", lat: -7.156600, lng: 112.655500 },
-            { code: "708725", name: "LION SUPERINDO RUNGKUT", lat: -7.321500, lng: 112.775200 },
-            { code: "708726", name: "TRANS MART RUNGKUT SURABAYA", lat: -7.324800, lng: 112.771000 },
-            { code: "708727", name: "HYPERMART ROYAL PLAZA SBY", lat: -7.309100, lng: 112.734400 },
-            { code: "708728", name: "ALFAMART DC GEMPOL PASURUAN", lat: -7.558200, lng: 112.695300 },
-            { code: "708729", name: "PT. WINGS SURYA DISTRIK DRIYOREJO", lat: -7.358150, lng: 112.627562 }
+            { id: "722117-UZ01", code: "722117", name: "SAT SURABAYA (UZ01)", lat: -7.391388055060532, lng: 112.72167803279555 },
+            { id: "722117-5003519", code: "722117", name: "BEREBEK 5003519", lat: -7.345959368063064, lng: 112.757976928958 },
+            { id: "708722", code: "708722", name: "ALFAMIDI SURABAYA (SBZ1)", lat: -7.588233699968278, lng: 112.74586265948118 },
+            { id: "760316", code: "760316", name: "INDOGROSIR SURABAYA", lat: -7.3073814956239955, lng: 112.75983902991608 },
+            { id: "1164629", code: "1164629", name: "INDOGROSIR SURABAYA SPI 1", lat: -7.422013646655764, lng: 112.71613577542797 },
+            { id: "1300413", code: "1300413", name: "IGR SPI KAPASAN (SBY 6)", lat: -7.2400042719168, lng: 112.75002658694407 },
+            { id: "750544", code: "750544", name: "INDOMARET GRESIK (G305)", lat: -7.170675135088828, lng: 112.56846669544298 },
+            { id: "5004132", code: "5004132", name: "DEPO GRESIK", lat: -7.291128677321815, lng: 112.56785508195217 },
+            { id: "708464", code: "708464", name: "INDOMARET SURABAYA (G301)", lat: -7.389077390933273, lng: 112.72960589192955 },
+            { id: "5003502", code: "5003502", name: "INDOMARET SERUNI", lat: -7.397965805654543, lng: 112.7122786283954 },
+            { id: "991520", code: "991520", name: "STL – AKSESMU – ALFACART SURABAYA", lat: -7.360750331478416, lng: 112.6855327351807 },
+            { id: "762734", code: "762734", name: "BLIBLI SURABAYA", lat: -7.338929392556326, lng: 112.7577551847736 },
+            { id: "840071", code: "840071", name: "SHOPEE SBY", lat: -7.220995710301852, lng: 112.6572700984261 },
+            { id: "1035271", code: "1035271", name: "ECART LAZADA", lat: -7.360750331478416, lng: 112.6855327351807 },
+            { id: "1224170", code: "1224170", name: "TOKOPEDIA SIDOARJO – (GDP)", lat: -7.338929392556326, lng: 112.7577551847736 },
+            { id: "1372242", code: "1372242", name: "IGR SIDOARJO", lat: -7.440898742624757, lng: 112.68303926375592 },
+            { id: "807822", code: "807822", name: "HYPERMART DC PORONG", lat: -7.537082876591802, lng: 112.68367111496754 },
+            { id: "760315", code: "760315", name: "LOTTE SURABAYA (6002) PEPELEGI", lat: -7.369250630685354, lng: 112.72681168115597 },
+            { id: "757540", code: "757540", name: "LOTTE SURABAYA MASTRIP (6028)", lat: -7.343946839516295, lng: 112.69066722694278 },
+            { id: "1258213", code: "1258213", name: "AEON SURABAYA", lat: -7.29016094953997, lng: 112.67450588119794 },
+            { id: "1058121", code: "1058121", name: "FAMILY Mart", lat: -7.463045971354668, lng: 112.75318767495293 }
         ];
 
         // 4. STATE APLIKASI & PENYIMPANAN
@@ -1233,7 +1245,7 @@
             if (!sel || sel.options.length > 1) return;
             STORES.forEach(st => {
                 const opt = document.createElement('option');
-                opt.value = st.code;
+                opt.value = st.id;
                 opt.textContent = `${st.code} - ${st.name}`;
                 sel.appendChild(opt);
             });
@@ -1249,8 +1261,8 @@
             const detailEl = document.getElementById('checkinRadiusDetail');
             if (!box || !titleEl || !detailEl) return;
 
-            const storeCode = document.getElementById('storeSelect')?.value;
-            const store = STORES.find(s => s.code === storeCode);
+            const storeId = document.getElementById('storeSelect')?.value;
+            const store = STORES.find(s => s.id === storeId);
 
             if (currentGps.lat === null || currentGps.lng === null) {
                 box.className = 'p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2.5';
@@ -1342,8 +1354,8 @@
         }
 
         function handleCheckIn() {
-            const storeCode = document.getElementById('storeSelect').value;
-            const store = STORES.find(s => s.code === storeCode);
+            const storeId = document.getElementById('storeSelect').value;
+            const store = STORES.find(s => s.id === storeId);
             if (!store) {
                 showToast('Pilih Toko Tujuan Bongkar terlebih dahulu!', 'error');
                 return;

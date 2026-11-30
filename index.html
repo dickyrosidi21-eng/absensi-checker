@@ -575,7 +575,7 @@
             { id: "1164629", code: "1164629", name: "INDOGROSIR SURABAYA SPI 1", lat: -7.422013646655764, lng: 112.71613577542797 },
             { id: "1300413", code: "1300413", name: "IGR SPI KAPASAN (SBY 6)", lat: -7.2400042719168, lng: 112.75002658694407 },
             { id: "750544", code: "750544", name: "INDOMARET GRESIK (G305)", lat: -7.170675135088828, lng: 112.56846669544298 },
-            { id: "5004132", code: "5004132", name: "DEPO GRESIK", lat: -7.291128677321815, lng: 112.56785508195217 },
+            { id: "5004132", code: "5004132", name: "DEPO GRESIK", lat: -7.183060151991367, lng: 112.6203773221668 },
             { id: "708464", code: "708464", name: "INDOMARET SURABAYA (G301)", lat: -7.389077390933273, lng: 112.72960589192955 },
             { id: "5003502", code: "5003502", name: "INDOMARET SERUNI", lat: -7.397965805654543, lng: 112.7122786283954 },
             { id: "991520", code: "991520", name: "STL – AKSESMU – ALFACART SURABAYA", lat: -7.360750331478416, lng: 112.6855327351807 },
@@ -1976,69 +1976,69 @@
             document.getElementById('navRoleBadge').textContent = currentUser.roleLabel || 'KABAG';
             document.getElementById('navRoleBadge').className = 'px-2 py-0.5 text-[10px] font-extrabold rounded-full bg-blue-100 text-blue-800 uppercase';
             document.getElementById('navUserSubtitle').textContent = `${currentUser.nik} • ${currentUser.name} (${currentUser.roleLabel})`;
-            document.getElementById('welcomeSupervisorName').textContent = currentUser.name;
-
-            if (isRestore && currentUser.viewStep === 'dashboard') {
-                startSupervisorWorkMenu();
-            } else {
-                currentUser.viewStep = 'welcome';
-                saveUserSession();
-                document.getElementById('supervisorWelcomeCard').classList.remove('hidden');
-                document.getElementById('supervisorDashboardContent').classList.add('hidden');
-            }
-        }
-
-        function startSupervisorWorkMenu() {
-            currentUser.viewStep = 'dashboard';
-            saveUserSession();
-            document.getElementById('supervisorWelcomeCard').classList.add('hidden');
-            document.getElementById('supervisorDashboardContent').classList.remove('hidden');
-            initSupervisorMap();
-            renderSupervisorUI();
-        }
-
-        function initSupervisorMap() {
-            const mapEl = document.getElementById('supervisorMap');
-            if (!mapEl) return;
-            if (!supervisorMap) {
-                supervisorMap = L.map('supervisorMap').setView([-7.3100, 112.7100], 11);
-                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                    attribution: '&copy; OpenStreetMap'
-                }).addTo(supervisorMap);
-                mapMarkersLayer = L.layerGroup().addTo(supervisorMap);
-            }
-            setTimeout(() => supervisorMap.invalidateSize(), 200);
-        }
-
-        function renderSupervisorUI() {
-            if (document.getElementById('supervisorDashboardContent').classList.contains('hidden')) return;
-
-            const activeRecords = records.filter(r => r.status === 'active');
-            const historyRecords = records.filter(r => r.status !== 'active');
-            const inRadius = activeRecords.filter(r => r.distanceMeters <= 100);
-            const outRadius = activeRecords.filter(r => r.distanceMeters > 100);
-
-            document.getElementById('kpiActiveCount').textContent = activeRecords.length;
-            document.getElementById('kpiInRadiusCount').textContent = inRadius.length;
-            document.getElementById('kpiOutRadiusCount').textContent = outRadius.length;
-            document.getElementById('kpiCompletedCount').textContent = historyRecords.length;
-
-            // Update Peta hanya dengan checker aktif
+            // Update Peta: tampilkan seluruh titik lokasi toko (bisa diklik) + posisi live checker aktif
             if (supervisorMap && mapMarkersLayer) {
                 mapMarkersLayer.clearLayers();
-                activeRecords.forEach(rec => {
-                    L.circle([rec.storeLat, rec.storeLng], {
-                        color: '#2563eb',
-                        fillColor: '#3b82f6',
-                        fillOpacity: 0.15,
-                        radius: 100
-                    }).addTo(mapMarkersLayer).bindPopup(`<strong>Toko: ${rec.storeName}</strong><br>Radius Wajib: 100m`);
 
-                    L.marker([rec.currentLat, rec.currentLng]).addTo(mapMarkersLayer).bindPopup(`
-                        <div class="text-xs">
-                            <strong>${rec.name} (${rec.nik})</strong><br>
-                            Toko: ${rec.storeName}<br>
-                            Jarak: <strong>${rec.distanceMeters} m</strong>
+                // 1. Tampilkan seluruh 21 titik lokasi toko tujuan pada peta
+                STORES.forEach(st => {
+                    const activeAtStore = activeRecords.filter(r => r.storeCode === st.code && r.storeName === st.name);
+                    const hasActive = activeAtStore.length > 0;
+
+                    // Lingkaran radius wajib 100m di setiap toko
+                    L.circle([st.lat, st.lng], {
+                        color: hasActive ? '#059669' : '#64748b',
+                        fillColor: hasActive ? '#10b981' : '#94a3b8',
+                        fillOpacity: hasActive ? 0.18 : 0.08,
+                        weight: hasActive ? 2 : 1,
+                        radius: 100
+                    }).addTo(mapMarkersLayer);
+
+                    // Pin titik lokasi toko yang bisa diklik
+                    const storeIcon = L.divIcon({
+                        className: 'custom-store-pin',
+                        html: `<div style="background:${hasActive ? '#059669' : '#1e293b'};color:#fff;border:2px solid #fff;border-radius:9999px;padding:3px 7px;font-size:10px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.3);white-space:nowrap;display:inline-flex;align-items:center;gap:3px;cursor:pointer;">🏪 ${st.code}${hasActive ? ` (${activeAtStore.length})` : ''}</div>`,
+                        iconSize: [74, 24],
+                        iconAnchor: [37, 12]
+                    });
+
+                    const checkerListPopup = hasActive
+                        ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0;">
+                            <div style="font-weight:700;color:#059669;margin-bottom:2px;">👷 Checker Aktif (${activeAtStore.length}):</div>
+                            ${activeAtStore.map(c => `<div>• <strong>${c.name}</strong> (${c.nik}) - Jarak: ${c.distanceMeters}m</div>`).join('')}
+                           </div>`
+                        : `<div style="margin-top:4px;color:#64748b;">Belum ada checker aktif di toko ini</div>`;
+
+                    L.marker([st.lat, st.lng], { icon: storeIcon }).addTo(mapMarkersLayer).bindPopup(`
+                        <div class="text-xs" style="min-width:190px;">
+                            <span style="display:inline-block;padding:1px 6px;border-radius:999px;background:#f1f5f9;color:#334155;font-weight:800;font-size:10px;">TITIK LOKASI TOKO</span>
+                            <div style="font-weight:800;color:#0f172a;margin-top:3px;">${st.code} - ${st.name}</div>
+                            <div style="font-family:monospace;font-size:10px;color:#475569;margin-top:2px;">GPS: ${st.lat.toFixed(6)}, ${st.lng.toFixed(6)}</div>
+                            <div style="font-size:10px;color:#2563eb;font-weight:700;">Radius Wajib: 100 meter</div>
+                            ${checkerListPopup}
+                        </div>
+                    `);
+                });
+
+                // 2. Tampilkan marker posisi live masing-masing checker yang sedang bertugas
+                activeRecords.forEach(rec => {
+                    const isOk = rec.distanceMeters <= 100;
+                    const checkerIcon = L.divIcon({
+                        className: 'custom-checker-pin',
+                        html: `<div style="background:${isOk ? '#2563eb' : '#d97706'};color:#fff;border:2px solid #fff;border-radius:9999px;padding:4px 8px;font-size:10px;font-weight:800;box-shadow:0 3px 8px rgba(0,0,0,0.35);white-space:nowrap;cursor:pointer;">👷 ${rec.name.split(' ')[0]}</div>`,
+                        iconSize: [80, 26],
+                        iconAnchor: [40, 26]
+                    });
+
+                    L.marker([rec.currentLat, rec.currentLng], { icon: checkerIcon }).addTo(mapMarkersLayer).bindPopup(`
+                        <div class="text-xs" style="min-width:185px;">
+                            <span style="display:inline-block;padding:1px 6px;border-radius:999px;background:${isOk ? '#dcfce7' : '#fef3c7'};color:${isOk ? '#166534' : '#92400e'};font-weight:800;font-size:10px;">
+                                ${isOk ? 'DALAM RADIUS 100M' : 'DI LUAR RADIUS (>100M)'}
+                            </span>
+                            <div style="font-weight:800;color:#0f172a;margin-top:3px;">${rec.name} (${rec.nik})</div>
+                            <div>Tujuan: <strong>${rec.storeCode} - ${rec.storeName}</strong></div>
+                            <div>Jarak ke Toko: <strong>${rec.distanceMeters} meter</strong></div>
+                            <div style="font-family:monospace;font-size:10px;color:#475569;margin-top:2px;">Live GPS: ${rec.currentLat.toFixed(6)}, ${rec.currentLng.toFixed(6)}</div>
                         </div>
                     `);
                 });

@@ -444,7 +444,7 @@
                 <div id="gpsStatusBox" class="text-xs text-amber-900">
                     <p class="font-bold">Mendeteksi lokasi GPS perangkat...</p>
                 </div>
-                <div class="flex flex-wrap justify-end gap-2">
+                <div class="flex justify-end">
                     <button type="button" onclick="refreshCheckerGps()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold shadow-sm transition">
                         🔄 Perbarui Titik GPS
                     </button>
@@ -470,9 +470,91 @@
                 </button>
             </div>
 
+            <button type="button" onclick="submitCheckerCheckIn()" class="w-full py-4 px-5 rounded-2xl bg-[#0d6e52] hover:bg-emerald-800 active:scale-[0.99] text-white font-extrabold text-sm sm:text-base shadow-lg shadow-emerald-900/25 flex items-center justify-center gap-2 transition">
+                <span>➡️</span>
+                <span>Check-In & Mulai Sharelok 8 Jam</span>
+            </button>
+        </div>
+
+        <!-- CARD STEP 2: SESI AKTIF (SHARELOK 8 JAM + BONGKAR MOBIL + CHECK-OUT) -->
+        <div id="checkerActiveSessionCard" class="hidden space-y-5">
+            <!-- Banner Status Live Sharelok -->
+            <div class="bg-gradient-to-br from-emerald-700 via-emerald-800 to-teal-900 rounded-3xl p-5 sm:p-6 text-white shadow-xl space-y-4">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="flex items-center gap-2">
+                        <span class="relative w-2.5 h-2.5 rounded-full bg-emerald-400 live-dot inline-block"></span>
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-200">Live Sharelok Aktif</span>
+                    </div>
+                    <span id="activeSessionRadiusBadge" class="px-3 py-1 rounded-full text-[11px] font-extrabold bg-emerald-500 text-white">
+                        Dalam Radius
+                    </span>
+                </div>
+
+                <div id="activeSessionOutRadiusWarning" class="hidden p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-between gap-2 text-xs">
+                    <span>📍 Peringatan: Posisi berada di luar radius 100m toko</span>
+                    <span id="activeSessionOutRadiusDist" class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-extrabold mono-font shrink-0">0m</span>
+                </div>
+
+                <div>
+                    <p class="text-[11px] uppercase tracking-wider text-emerald-200 font-bold">Total Durasi di Toko (Berjalan dari 00:00:00)</p>
+                    <p id="activeSessionTimer" class="mono-font text-3xl sm:text-4xl font-extrabold tracking-tight mt-1">00 : 00 : 00</p>
+                    <p id="activeSessionStoreTitle" class="text-xs sm:text-sm text-emerald-100 mt-1.5 font-medium">Toko Tujuan: -</p>
+                </div>
+
+                <div class="pt-3 border-t border-white/15 grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                        <p class="text-emerald-200 text-[11px]">Jam Check-In</p>
+                        <p id="activeSessionCheckInTime" class="font-bold mt-0.5">-</p>
+                    </div>
+                    <div>
+                        <p class="text-emerald-200 text-[11px]">Progres Bongkar</p>
+                        <p id="activeSessionProgressText" class="font-bold mt-0.5">0 / 1 Mobil</p>
+                    </div>
+                    <div>
+                        <p class="text-emerald-200 text-[11px]">Jarak Toko</p>
+                        <p id="activeSessionDistanceText" class="font-bold mt-0.5">-</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Daftar Armada Mobil (Start & Stop Bongkar per Mobil) -->
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+                <div>
+                    <span class="inline-block px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-extrabold uppercase">Tahap 2 • Proses Bongkar Armada</span>
+                    <h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">Start & Stop Bongkar per Mobil</h3>
+                    <p class="text-xs text-slate-500">Ambil foto mobil via kamera langsung dan klik START saat mulai bongkar. Setelah selesai, ambil foto stop, isi keterangan barang & klik Selesai Bongkar.</p>
+                </div>
+
+                <div id="truckListContainer" class="space-y-4">
+                    <!-- Diisi dinamis oleh JS -->
+                </div>
+            </div>
+
             <!-- Pesan pengingat saat belum semua mobil selesai -->
             <div id="checkOutPendingNotice" class="p-4 rounded-2xl bg-slate-200/80 border border-slate-300 text-center text-xs font-semibold text-slate-600">
                 Tombol Check-Out akan otomatis muncul setelah seluruh mobil selesai bongkar.
+            </div>
+
+            <!-- Tahap 3: Check-Out Pulang (HANYA MUNCUL JIKA SEMUA MOBIL SELESAI BONGKAR) -->
+            <div id="checkOutSectionCard" class="hidden bg-white rounded-3xl shadow-sm border-2 border-emerald-500 p-5 sm:p-6 space-y-4">
+                <div>
+                    <span class="inline-block px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold uppercase">Tahap 3 • Absensi Pulang (Check-Out)</span>
+                    <h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">Seluruh Armada Selesai Bongkar!</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Ambil foto selfie Check-Out untuk mengakhiri sesi kerja dan mengirim laporan otomatis ke email.</p>
+                </div>
+
+                <div id="checkOutSelfiePreviewBox" class="w-full h-52 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center text-center p-4 overflow-hidden">
+                    <span class="text-2xl mb-1">🤳</span>
+                    <p class="text-xs font-bold text-slate-600">Belum ada foto selfie Check-Out</p>
+                </div>
+
+                <button type="button" onclick="openLiveCamera('checkout_selfie')" class="w-full py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition">
+                    📷 Buka Kamera Selfie Check-Out
+                </button>
+
+                <button type="button" onclick="handleCheckOut()" class="w-full py-4 px-5 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm sm:text-base shadow-lg transition">
+                    🏁 Check-Out & Selesaikan Tugas Hari Ini
+                </button>
             </div>
         </div>
     </section>
@@ -528,18 +610,17 @@
         <!-- Peta Titik Lokasi Toko & Posisi Checker -->
         <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div id="checkOutSelfiePreviewBox" class="w-full h-52 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center text-center p-4 overflow-hidden">
-                    <span class="text-2xl mb-1">🤳</span>
-                    <p class="text-xs font-bold text-slate-600">Belum ada foto selfie Check-Out</p>
+                <div>
+                    <h3 class="text-base sm:text-lg font-extrabold text-slate-900">🗺️ Peta Titik Lokasi Toko & Checker Live</h3>
+                    <p class="text-xs text-slate-500">Klik pin toko (🏪) atau pin checker (👷) di peta untuk melihat detail koordinat & status bongkar.</p>
                 </div>
-
-                <button type="button" onclick="openLiveCamera('checkout_selfie')" class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
-                    📷 Buka Kamera Selfie Check-Out
-                </button>
-
-                <button type="button" onclick="handleCheckOut()" class="w-full py-4 px-5 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm sm:text-base shadow-lg transition">
-                    🏁 Check-Out & Selesaikan Tugas Hari Ini
-                </button>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <select id="mapStoreJumpSelect" onchange="focusStoreOnMap(this.value)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white outline-none max-w-[230px]">
+                        <option value="">🔍 Cari / Fokus ke Toko (21)...</option>
+                    </select>
+                    <button type="button" onclick="resetKabagMapBounds()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                        Reset Peta
+                    </button>
                 </div>
             </div>
             <div id="kabagMap"></div>
@@ -1261,22 +1342,46 @@
         }
 
         function populateStoreSelectOptions() {
-            const select = document.getElementById('storeSelect');
-            if (!select) return;
-            const currentVal = select.value;
-
-            select.innerHTML = `<option value="">🏪 -- Pilih Kode & Nama Toko Tujuan --</option>` +
-                STORES.map(s => `<option value="${s.id}">${s.code} - ${s.name}</option>`).join('');
-
-            if (currentVal && STORES.some(s => s.id === currentVal)) {
-                select.value = currentVal;
-            }
+            const sel = document.getElementById('storeSelect');
+            if (!sel || sel.options.length > 1) return;
+            sel.innerHTML = `<option value="">🏪 -- Pilih Kode & Nama Toko Tujuan --</option>` +
+                STORES.map(st => `<option value="${st.id}">${st.code} - ${st.name}</option>`).join('');
         }
 
         function onStoreSelected() {
-            const storeId = document.getElementById('storeSelect').value;
+            const storeId = document.getElementById('storeSelect')?.value;
             selectedStoreObj = STORES.find(s => s.id === storeId) || null;
             evaluateGpsValidity();
+        }
+
+        function addCheckInTruckDraftRow() {
+            if (checkInTruckDrafts.length >= 15) return;
+            checkInTruckDrafts.push({ plateNumber: '', shipmentNumber: '' });
+            renderCheckInTruckDrafts();
+            const inputs = document.querySelectorAll('.checkin-draft-plate');
+            if (inputs.length > 0) inputs[inputs.length - 1].focus();
+        }
+
+        function removeCheckInTruckDraftRow(idx) {
+            if (checkInTruckDrafts.length <= 1) return;
+            checkInTruckDrafts.splice(idx, 1);
+            renderCheckInTruckDrafts();
+        }
+
+        function updateCheckInTruckDraft(idx, field, val) {
+            if (!checkInTruckDrafts[idx]) return;
+            const cleaned = field === 'shipmentNumber'
+                ? val.toUpperCase().replace(/\s+/g, '')
+                : val.toUpperCase();
+            checkInTruckDrafts[idx][field] = cleaned;
+
+            if (field === 'shipmentNumber') {
+                const badge = document.getElementById(`shipmentDigitBadge_${idx}`);
+                if (badge) {
+                    badge.textContent = `${cleaned.length}/10`;
+                    badge.className = `mono-font text-[11px] font-extrabold ${cleaned.length === 10 ? 'text-emerald-600' : 'text-amber-600'}`;
+                }
+            }
         }
 
         function renderCheckInTruckDrafts() {
@@ -1288,59 +1393,21 @@
             if (countInput) countInput.value = checkInTruckDrafts.length;
             if (countBadge) countBadge.textContent = `${checkInTruckDrafts.length} Mobil`;
 
-            container.innerHTML = checkInTruckDrafts.map((item, idx) => {
-                const shipLen = (item.shipmentNumber || '').length;
-                return `
-                    <div class="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-2.5">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-extrabold text-emerald-700 uppercase">MOBIL #${idx + 1}</span>
-                            <div class="flex items-center gap-2">
-                                <span id="draftShipCounter_${idx}" class="mono-font text-[11px] font-bold ${shipLen === 10 ? 'text-emerald-600' : 'text-slate-400'}">${shipLen}/10</span>
-                                ${checkInTruckDrafts.length > 1 ? `<button type="button" onclick="removeCheckInTruckDraftRow(${idx})" class="text-[11px] font-bold text-red-600 hover:underline">Hapus</button>` : ''}
-                            </div>
+            container.innerHTML = checkInTruckDrafts.map((item, idx) => `
+                <div class="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-2.5 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-emerald-700 uppercase">MOBIL #${idx + 1}</span>
+                        <div class="flex items-center gap-2">
+                            <span id="shipmentDigitBadge_${idx}" class="mono-font text-[11px] font-extrabold ${item.shipmentNumber.length === 10 ? 'text-emerald-600' : 'text-amber-600'}">${item.shipmentNumber.length}/10</span>
+                            ${checkInTruckDrafts.length > 1 ? `<button type="button" onclick="removeCheckInTruckDraftRow(${idx})" class="text-[11px] font-bold text-red-600 hover:underline">Hapus</button>` : ''}
                         </div>
-                        <input type="text" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false"
-                            value="${item.plateNumber || ''}"
-                            oninput="updateCheckInTruckDraftField(${idx}, 'plateNumber', this.value.toUpperCase())"
-                            placeholder="NOPOL MOBIL (MISAL: L 8069 VH)"
-                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 bg-white text-xs sm:text-sm font-bold uppercase mono-font outline-none">
-                        <input type="text" maxlength="10" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false"
-                            value="${item.shipmentNumber || ''}"
-                            oninput="updateCheckInTruckDraftField(${idx}, 'shipmentNumber', this.value.toUpperCase().replace(/\\s+/g, ''), this)"
-                            placeholder="NO. SHIPMENT 10 DIGIT (N030569033)"
-                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 bg-white text-xs sm:text-sm font-bold uppercase mono-font outline-none">
                     </div>
-                `;
-            }).join('');
-        }
-
-        function addCheckInTruckDraftRow() {
-            if (checkInTruckDrafts.length >= 15) return;
-            checkInTruckDrafts.push({ plateNumber: '', shipmentNumber: '' });
-            renderCheckInTruckDrafts();
-            setTimeout(() => {
-                const inputs = document.querySelectorAll('#checkInTruckDraftContainer input[placeholder*="NOPOL"]');
-                if (inputs.length > 0) inputs[inputs.length - 1].focus();
-            }, 50);
-        }
-
-        function removeCheckInTruckDraftRow(idx) {
-            if (checkInTruckDrafts.length <= 1) return;
-            checkInTruckDrafts.splice(idx, 1);
-            renderCheckInTruckDrafts();
-        }
-
-        function updateCheckInTruckDraftField(idx, field, val, inputEl = null) {
-            if (!checkInTruckDrafts[idx]) return;
-            checkInTruckDrafts[idx][field] = val;
-            if (inputEl && inputEl.value !== val) inputEl.value = val;
-            if (field === 'shipmentNumber') {
-                const counter = document.getElementById(`draftShipCounter_${idx}`);
-                if (counter) {
-                    counter.textContent = `${val.length}/10`;
-                    counter.className = `mono-font text-[11px] font-bold ${val.length === 10 ? 'text-emerald-600' : 'text-slate-400'}`;
-                }
-            }
+                    <input type="text" value="${item.plateNumber}" oninput="updateCheckInTruckDraft(${idx}, 'plateNumber', this.value)" placeholder="NOPOL MOBIL (MISAL: L 8069 VH)"
+                        class="checkin-draft-plate w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-xs sm:text-sm font-extrabold uppercase mono-font text-slate-900">
+                    <input type="text" maxlength="10" value="${item.shipmentNumber}" oninput="this.value=this.value.toUpperCase().replace(/\\s+/g,''); updateCheckInTruckDraft(${idx}, 'shipmentNumber', this.value)" placeholder="NO. SHIPMENT 10 DIGIT (N030569033)"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-xs sm:text-sm font-extrabold uppercase mono-font text-slate-900">
+                </div>
+            `).join('');
         }
 
         function refreshCheckerGps() {
@@ -1583,19 +1650,8 @@
                                     <span class="text-[11px] font-extrabold text-blue-700 uppercase">MOBIL #${idx + 1} • MENU START BONGKAR</span>
                                     <h4 class="text-sm font-extrabold text-slate-900 mono-font">${trk.plateNumber || '-'} <span class="text-slate-500 font-normal">(${trk.invoiceNumber || '-'})</span></h4>
                                 </div>
-                                ${trucks.length > 1 ? `
-                                    <button type="button" onclick="removeTruckRow('${trk.id}')" class="text-xs font-bold text-red-600 hover:underline">Hapus</button>
-                                ` : `<span class="text-[11px] font-bold text-slate-500">Menunggu Start</span>`}
+                                <span class="text-[11px] font-bold text-slate-500">Menunggu Start</span>
                             </div>
-
-                            ${(!trk.plateNumber || !trk.invoiceNumber) ? `
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                    <input type="text" value="${trk.plateNumber || ''}" oninput="updateTruckField('${trk.id}', 'plateNumber', this.value.toUpperCase())"
-                                        placeholder="Nopol Mobil (Misal: L 8069 VH)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold uppercase mono-font">
-                                    <input type="text" maxlength="10" value="${trk.invoiceNumber || ''}" oninput="updateTruckField('${trk.id}', 'invoiceNumber', this.value.toUpperCase().replace(/\\s+/g, ''))"
-                                        placeholder="No. Shipment 10 Digit" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold uppercase mono-font">
-                                </div>
-                            ` : ''}
 
                             ${trk.startPhoto ? `
                                 <div class="relative rounded-2xl overflow-hidden border border-slate-300 bg-black h-48">
@@ -1649,7 +1705,7 @@
                                     <h4 class="text-sm font-extrabold text-slate-900 mono-font">${trk.plateNumber} <span class="text-slate-500 font-normal">(${trk.invoiceNumber})</span></h4>
                                     <p class="text-[11px] text-slate-600">Mulai Bongkar: <strong>${formatTimeHHMM(trk.startTime)}</strong></p>
                                 </div>
-                                <span class="px-2.5 py-1 rounded-full bg-blue-600 text-white text-[10px] font-extrabold animate-pulse shrink-0">PROSES BONGKAR</span>
+                                <span class="px-2.5 py-1 rounded-full bg-blue-600 text-white text-[10px] font-extrabold animate-pulse">PROSES BONGKAR</span>
                             </div>
 
                             ${trk.stopPhoto ? `

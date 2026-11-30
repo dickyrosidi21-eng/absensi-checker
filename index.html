@@ -180,12 +180,20 @@
     <header id="topNavbar" class="hidden sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
         <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center font-extrabold text-sm shadow-sm shrink-0">
-                    WS
+                <div class="w-11 h-9 rounded-xl bg-slate-50 border border-slate-200 p-1 flex items-center justify-center shrink-0">
+                    <svg viewBox="0 0 100 70" class="w-full h-full">
+                        <polygon points="5,18 42,26 35,36 12,30" fill="#e11d48"/>
+                        <polygon points="14,33 42,38 37,46 20,42" fill="#e11d48"/>
+                        <polygon points="95,18 58,26 65,36 88,30" fill="#e11d48"/>
+                        <polygon points="86,33 58,38 63,46 80,42" fill="#e11d48"/>
+                        <polygon points="50,14 64,34 50,56 36,34" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
+                        <text x="50" y="24" text-anchor="middle" font-size="9" font-weight="900" fill="#b91c1c" font-family="sans-serif">WINGS</text>
+                    </svg>
                 </div>
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="font-extrabold text-sm sm:text-base tracking-tight text-slate-900 truncate">ABSENSI CHECKER V1.0</span>
+                        <span id="navRoleBadge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 uppercase">CHECKER</span>
                         <span id="cloudSyncBadge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
                             ● Menghubungkan...
                         </span>
@@ -195,13 +203,13 @@
             </div>
 
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <button type="button" onclick="openUtilityModal('history')" class="px-2.5 sm:px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
-                    <span>📋</span>
-                    <span class="hidden sm:inline">Utility & Riwayat</span>
+                <button type="button" onclick="openUtilityModal('history')" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center gap-1.5 transition">
+                    <span>⚙️</span>
+                    <span>Utility</span>
                 </button>
-                <button type="button" onclick="logoutUser()" class="px-2.5 sm:px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold flex items-center gap-1 transition">
+                <button type="button" onclick="logoutUser()" title="Keluar" class="px-2.5 sm:px-3 py-2 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-700 border border-slate-200 text-xs font-bold flex items-center gap-1 transition">
                     <span>🚪</span>
-                    <span>Keluar</span>
+                    <span class="hidden sm:inline">Keluar</span>
                 </button>
             </div>
         </div>
@@ -366,63 +374,105 @@
     <!-- =====================================================================
          HALAMAN 2B: WORKSPACE CHECKER (CHECK-IN & PROGRES BONGKAR MOBIL)
     ===================================================================== -->
-    <section id="checkerWorkView" class="hidden flex-1 max-w-3xl w-full mx-auto p-4 sm:p-6 space-y-5">
+    <section id="checkerWorkView" class="hidden flex-1 max-w-2xl w-full mx-auto p-4 sm:p-6 space-y-5">
 
-        <!-- CARD STEP 1: FORM CHECK-IN & VALIDASI GPS 100M -->
-        <div id="checkerCheckInCard" class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-5">
-            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+        <!-- CARD STEP 1: FORM CHECK-IN SESUAI TAMPILAN TERPADU -->
+        <div id="checkerCheckInCard" class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+            <div class="flex items-start justify-between gap-3 pb-2">
                 <div>
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
-                        TAHAP 1 • ABSENSI MASUK (CHECK-IN)
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase tracking-wide">
+                        TAHAP 1 • ABSENSI MASUK TOKO
                     </span>
-                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">Pilih Toko & Validasi Lokasi GPS</h2>
-                    <p class="text-xs text-slate-500">Wajib berada dalam radius maksimal <strong>100 meter</strong> dari titik koordinat toko.</p>
+                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1.5">Absensi Masuk & Mulai Bongkar</h2>
                 </div>
-                <span id="checkerWorkClock" class="mono-font text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 shrink-0">--:-- WIB</span>
+                <span id="checkerWorkClock" class="mono-font text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 shrink-0">--:--:--</span>
             </div>
 
-            <!-- Cari & Pilih Toko -->
-            <div class="space-y-2">
-                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">1. Cari & Pilih Toko Tujuan Bongkar</label>
-                <input type="text" id="storeSearchInput" oninput="filterStoreOptions()" placeholder="Ketik kode atau nama toko (misal: Indogrosir, Depo Gresik, Alfamidi)..."
-                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-xs sm:text-sm">
-                <select id="storeSelect" onchange="onStoreSelected()" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-emerald-600 bg-white text-sm font-semibold text-slate-800 outline-none">
-                    <option value="">-- Pilih Toko Tujuan --</option>
-                </select>
+            <!-- NIK & Nama Checker -->
+            <div class="space-y-2.5">
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">NIK CHECKER</p>
+                    <p id="checkInDisplayNik" class="mono-font text-sm sm:text-base font-extrabold text-slate-900 mt-0.5">-</p>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">NAMA CHECKER</p>
+                    <p id="checkInDisplayName" class="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5">-</p>
+                </div>
             </div>
 
-            <!-- Status GPS & Radius -->
-            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <span class="text-xs font-bold text-slate-700">2. Pengecekan Titik Koordinat GPS</span>
-                    <button type="button" onclick="refreshCheckerGps()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
-                        📍 Perbarui GPS Sekarang
+            <!-- Pilih Toko Tujuan Pengecekan -->
+            <div class="space-y-1.5">
+                <label class="block text-xs font-bold text-slate-700">Pilih Toko Tujuan Pengecekan *</label>
+                <div class="relative">
+                    <select id="storeSelect" onchange="onStoreSelected()" class="w-full px-3.5 py-3 rounded-2xl border border-slate-300 focus:border-emerald-600 bg-white text-xs sm:text-sm font-bold text-slate-800 outline-none">
+                        <option value="">🏪 -- Pilih Kode & Nama Toko Tujuan --</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Jumlah Mobil + Tambah Mobil -->
+            <div class="space-y-1.5">
+                <label class="block text-xs font-bold text-slate-700">Jumlah Mobil *</label>
+                <div class="flex items-center gap-2.5">
+                    <div class="flex-1 flex items-center gap-2 px-3.5 py-2.5 rounded-2xl border border-slate-300 bg-white">
+                        <span class="text-slate-400 text-base">🚚</span>
+                        <input type="text" id="checkInTruckCountInput" value="1" readonly class="w-full text-sm font-extrabold text-slate-900 bg-transparent outline-none">
+                    </div>
+                    <button type="button" onclick="addCheckInTruckDraftRow()" class="px-4 py-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-extrabold flex items-center gap-1.5 shrink-0 transition">
+                        <span>⊕</span>
+                        <span>Tambah Mobil</span>
                     </button>
                 </div>
-                <div id="gpsStatusBox" class="text-xs text-slate-600 space-y-1">
-                    <p>Pilih toko terlebih dahulu lalu klik <strong>Perbarui GPS Sekarang</strong>.</p>
+            </div>
+
+            <!-- Detail Nopol Mobil & No. Shipment (Wajib 10 Digit) -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <h3 class="text-xs font-extrabold text-slate-800">Detail Nopol Mobil & No. Shipment (Wajib 10 Digit) *</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Contoh: <strong class="mono-font text-slate-700">L 8069 VH</strong> & <strong class="mono-font text-slate-700">N030569033</strong> (10 digit)</p>
+                    </div>
+                    <span id="checkInTruckCountBadge" class="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-700 shrink-0">1 Mobil</span>
+                </div>
+                <div id="checkInTruckDraftContainer" class="space-y-3">
+                    <!-- Diisi dinamis oleh JS -->
                 </div>
             </div>
 
-            <!-- Foto Selfie Check-In -->
+            <!-- Status GPS & Radius 100m -->
+            <div id="gpsStatusContainerBox" class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
+                <div id="gpsStatusBox" class="text-xs text-amber-900">
+                    <p class="font-bold">Mendeteksi lokasi GPS perangkat...</p>
+                </div>
+                <div class="flex justify-end">
+                    <button type="button" onclick="refreshCheckerGps()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold shadow-sm transition">
+                        🔄 Perbarui Titik GPS
+                    </button>
+                </div>
+            </div>
+
+            <!-- Foto Selfie Bukti di Toko (Kamera Langsung) -->
             <div class="space-y-2">
-                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">3. Foto Selfie Check-In di Lokasi Toko</label>
-                <div class="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60">
-                    <div id="checkInSelfiePreviewBox" class="w-28 h-28 rounded-2xl bg-slate-200 flex items-center justify-center text-slate-400 text-xs text-center overflow-hidden shrink-0 border border-slate-300">
-                        Belum ada foto
-                    </div>
-                    <div class="flex-1 text-center sm:text-left space-y-2">
-                        <p class="text-xs text-slate-600">Ambil foto selfie langsung menggunakan kamera HP Anda sebagai bukti kehadiran di lokasi toko.</p>
-                        <button type="button" onclick="openLiveCamera('checkin_selfie')" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold inline-flex items-center gap-2 transition">
-                            <span>📸</span>
-                            <span>Buka Kamera Selfie Check-In</span>
-                        </button>
-                    </div>
+                <div class="flex items-center justify-between gap-2">
+                    <label class="text-xs font-bold text-slate-700">Foto Selfie Bukti di Toko (Kamera Langsung) *</label>
+                    <span class="text-[10px] text-slate-400 text-right">Otomatis watermark jam & GPS</span>
                 </div>
+
+                <div id="checkInSelfiePreviewBox" class="w-full h-56 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col items-center justify-center text-center p-4 overflow-hidden">
+                    <div class="w-11 h-11 rounded-2xl bg-white/10 text-slate-300 flex items-center justify-center text-xl mb-2">📷</div>
+                    <p class="text-xs font-bold text-slate-300">Kamera belum aktif</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Klik tombol Buka Kamera untuk mengambil selfie bukti di toko</p>
+                </div>
+
+                <button type="button" onclick="openLiveCamera('checkin_selfie')" class="w-full py-3.5 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 shadow transition">
+                    <span>📷</span>
+                    <span>Buka Kamera</span>
+                </button>
             </div>
 
-            <button type="button" id="btnSubmitCheckIn" onclick="submitCheckerCheckIn()" class="w-full py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-extrabold text-sm sm:text-base shadow-lg shadow-emerald-600/25 transition">
-                ✅ Konfirmasi Check-In & Mulai Kerja
+            <button type="button" id="btnSubmitCheckIn" onclick="submitCheckerCheckIn()" class="w-full py-4 px-5 rounded-2xl bg-[#0d6e52] hover:bg-emerald-800 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-emerald-900/20 flex items-center justify-center gap-2 transition">
+                <span>➡️</span>
+                <span>Check-In & Mulai Sharelok 8 Jam</span>
             </button>
         </div>
 
@@ -812,7 +862,8 @@
 
         const STORAGE_KEYS = {
             RECORDS: 'absensi_checker_v1_records',
-            SECURITY: 'absensi_checker_v1_security'
+            SECURITY: 'absensi_checker_v1_security',
+            SESSION: 'absensi_checker_v1_active_session'
         };
 
         const VALID_RADIUS_METERS = 100;
@@ -838,6 +889,7 @@
         let currentCheckerCoords = null; // { lat, lng, accuracy }
         let checkInSelfieDataUrl = null;
         let checkOutSelfieDataUrl = null;
+        let checkInTruckDrafts = [{ plateNumber: '', shipmentNumber: '' }];
         let pendingKillSessionId = null;
 
         // Kamera Live State
@@ -871,6 +923,26 @@
                         checkerBlocked: parsed.checkerBlocked || {},
                         supervisorPasswords: parsed.supervisorPasswords || {}
                     };
+                }
+            } catch (e) {}
+
+            try {
+                const rawSession = localStorage.getItem(STORAGE_KEYS.SESSION);
+                if (rawSession) {
+                    const parsedUser = JSON.parse(rawSession);
+                    if (parsedUser && parsedUser.nik && parsedUser.role) {
+                        currentUser = parsedUser;
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function saveSessionState() {
+            try {
+                if (currentUser) {
+                    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentUser));
+                } else {
+                    localStorage.removeItem(STORAGE_KEYS.SESSION);
                 }
             } catch (e) {}
         }
@@ -1213,9 +1285,10 @@
             securityState.checkerAttempts[nik] = 0;
             saveSecurityState();
 
-            currentUser = { role: 'checker', nik, name, roleLabel: 'Checker Eksternal' };
+            currentUser = { role: 'checker', nik, name, roleLabel: 'Checker Eksternal', viewStep: 'welcome' };
+            saveSessionState();
             document.getElementById('checkerPasswordInput').value = '';
-            enterCheckerApp();
+            enterCheckerApp(false);
         }
 
         function handleSupervisorLogin(e) {
@@ -1233,9 +1306,10 @@
                 return;
             }
 
-            currentUser = { role: 'supervisor', nik, name: info.name, roleLabel: info.roleLabel };
+            currentUser = { role: 'supervisor', nik, name: info.name, roleLabel: info.roleLabel, viewStep: 'welcome' };
+            saveSessionState();
             document.getElementById('supervisorPasswordInput').value = '';
-            enterSupervisorApp();
+            enterSupervisorApp(false);
         }
 
         function logoutUser() {
@@ -1245,6 +1319,8 @@
             currentCheckerCoords = null;
             checkInSelfieDataUrl = null;
             checkOutSelfieDataUrl = null;
+            checkInTruckDrafts = [{ plateNumber: '', shipmentNumber: '' }];
+            saveSessionState();
 
             document.getElementById('topNavbar').classList.add('hidden');
             document.getElementById('checkerWelcomeView').classList.add('hidden');
@@ -1258,15 +1334,21 @@
         // =====================================================================
         // 6. ALUR KERJA CHECKER (WELCOME -> CHECK-IN -> MOBIL -> CHECK-OUT)
         // =====================================================================
-        function enterCheckerApp() {
+        function enterCheckerApp(isRestore = false) {
             document.getElementById('loginView').classList.add('hidden');
             document.getElementById('topNavbar').classList.remove('hidden');
-            document.getElementById('navUserSubtitle').textContent = `${currentUser.name} (NIK: ${currentUser.nik}) • Checker Eksternal`;
+            document.getElementById('navRoleBadge').textContent = 'CHECKER';
+            document.getElementById('navRoleBadge').className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 uppercase';
+            document.getElementById('navUserSubtitle').textContent = `${currentUser.nik} • ${currentUser.name}`;
 
             const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
             if (activeRec) {
                 startCheckerWorkMenu();
+            } else if (isRestore && currentUser.viewStep === 'checkin') {
+                startCheckerWorkMenu();
             } else {
+                currentUser.viewStep = 'welcome';
+                saveSessionState();
                 document.getElementById('welcomeCheckerName').textContent = currentUser.name;
                 document.getElementById('checkerWelcomeView').classList.remove('hidden');
             }
@@ -1279,36 +1361,28 @@
             populateStoreSelectOptions();
             const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
             if (activeRec) {
+                currentUser.viewStep = 'unloading';
+                saveSessionState();
                 showCheckerActiveSession(activeRec);
             } else {
+                currentUser.viewStep = 'checkin';
+                saveSessionState();
                 showCheckerCheckInForm();
                 refreshCheckerGps();
             }
         }
 
-        function populateStoreSelectOptions(filterText = '') {
+        function populateStoreSelectOptions() {
             const select = document.getElementById('storeSelect');
             if (!select) return;
-            const query = filterText.trim().toLowerCase();
             const currentVal = select.value;
 
-            const filtered = STORES.filter(s =>
-                !query ||
-                s.code.toLowerCase().includes(query) ||
-                s.name.toLowerCase().includes(query)
-            );
+            select.innerHTML = `<option value="">🏪 -- Pilih Kode & Nama Toko Tujuan --</option>` +
+                STORES.map(s => `<option value="${s.id}">${s.code} - ${s.name}</option>`).join('');
 
-            select.innerHTML = `<option value="">-- Pilih Toko Tujuan (${filtered.length} toko) --</option>` +
-                filtered.map(s => `<option value="${s.id}">${s.code} - ${s.name}</option>`).join('');
-
-            if (currentVal && filtered.some(s => s.id === currentVal)) {
+            if (currentVal && STORES.some(s => s.id === currentVal)) {
                 select.value = currentVal;
             }
-        }
-
-        function filterStoreOptions() {
-            const q = document.getElementById('storeSearchInput').value;
-            populateStoreSelectOptions(q);
         }
 
         function onStoreSelected() {
@@ -1317,13 +1391,79 @@
             evaluateGpsValidity();
         }
 
+        function renderCheckInTruckDrafts() {
+            const container = document.getElementById('checkInTruckDraftContainer');
+            const countInput = document.getElementById('checkInTruckCountInput');
+            const countBadge = document.getElementById('checkInTruckCountBadge');
+            if (!container) return;
+
+            if (countInput) countInput.value = checkInTruckDrafts.length;
+            if (countBadge) countBadge.textContent = `${checkInTruckDrafts.length} Mobil`;
+
+            container.innerHTML = checkInTruckDrafts.map((item, idx) => {
+                const shipLen = (item.shipmentNumber || '').length;
+                return `
+                    <div class="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold text-emerald-700 uppercase">MOBIL #${idx + 1}</span>
+                            <div class="flex items-center gap-2">
+                                <span id="draftShipCounter_${idx}" class="mono-font text-[11px] font-bold ${shipLen === 10 ? 'text-emerald-600' : 'text-slate-400'}">${shipLen}/10</span>
+                                ${checkInTruckDrafts.length > 1 ? `<button type="button" onclick="removeCheckInTruckDraftRow(${idx})" class="text-[11px] font-bold text-red-600 hover:underline">Hapus</button>` : ''}
+                            </div>
+                        </div>
+                        <input type="text" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false"
+                            value="${item.plateNumber || ''}"
+                            oninput="updateCheckInTruckDraftField(${idx}, 'plateNumber', this.value.toUpperCase())"
+                            placeholder="NOPOL MOBIL (MISAL: L 8069 VH)"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 bg-white text-xs sm:text-sm font-bold uppercase mono-font outline-none">
+                        <input type="text" maxlength="10" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false"
+                            value="${item.shipmentNumber || ''}"
+                            oninput="updateCheckInTruckDraftField(${idx}, 'shipmentNumber', this.value.toUpperCase().replace(/\\s+/g, ''), this)"
+                            placeholder="NO. SHIPMENT 10 DIGIT (N030569033)"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 bg-white text-xs sm:text-sm font-bold uppercase mono-font outline-none">
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function addCheckInTruckDraftRow() {
+            if (checkInTruckDrafts.length >= 15) return;
+            checkInTruckDrafts.push({ plateNumber: '', shipmentNumber: '' });
+            renderCheckInTruckDrafts();
+            setTimeout(() => {
+                const inputs = document.querySelectorAll('#checkInTruckDraftContainer input[placeholder*="NOPOL"]');
+                if (inputs.length > 0) inputs[inputs.length - 1].focus();
+            }, 50);
+        }
+
+        function removeCheckInTruckDraftRow(idx) {
+            if (checkInTruckDrafts.length <= 1) return;
+            checkInTruckDrafts.splice(idx, 1);
+            renderCheckInTruckDrafts();
+        }
+
+        function updateCheckInTruckDraftField(idx, field, val, inputEl = null) {
+            if (!checkInTruckDrafts[idx]) return;
+            checkInTruckDrafts[idx][field] = val;
+            if (inputEl && inputEl.value !== val) inputEl.value = val;
+            if (field === 'shipmentNumber') {
+                const counter = document.getElementById(`draftShipCounter_${idx}`);
+                if (counter) {
+                    counter.textContent = `${val.length}/10`;
+                    counter.className = `mono-font text-[11px] font-bold ${val.length === 10 ? 'text-emerald-600' : 'text-slate-400'}`;
+                }
+            }
+        }
+
         function refreshCheckerGps() {
             const box = document.getElementById('gpsStatusBox');
+            const containerBox = document.getElementById('gpsStatusContainerBox');
             if (!navigator.geolocation) {
-                box.innerHTML = '<p class="text-red-600 font-bold">❌ Browser/perangkat tidak mendukung GPS.</p>';
+                if (containerBox) containerBox.className = 'p-3.5 rounded-2xl bg-red-50 border border-red-200 space-y-2';
+                box.innerHTML = '<p class="text-red-700 font-bold">❌ Browser/perangkat tidak mendukung GPS.</p>';
                 return;
             }
-            box.innerHTML = '<p class="text-blue-600 font-semibold">⏳ Sedang mengambil titik lokasi GPS satelit HP Anda...</p>';
+            box.innerHTML = '<p class="text-amber-800 font-bold">⏳ Sedang mengambil titik lokasi GPS satelit HP Anda...</p>';
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
                     currentCheckerCoords = {
@@ -1334,7 +1474,8 @@
                     evaluateGpsValidity();
                 },
                 (err) => {
-                    box.innerHTML = `<p class="text-red-600 font-bold">❌ Gagal mendapatkan GPS (${err.message}). Aktifkan Lokasi/GPS HP lalu klik Perbarui GPS.</p>`;
+                    if (containerBox) containerBox.className = 'p-3.5 rounded-2xl bg-red-50 border border-red-200 space-y-2';
+                    box.innerHTML = `<p class="text-red-700 font-bold">❌ Gagal mendapatkan GPS (${err.message}). Aktifkan Lokasi/GPS HP lalu klik Perbarui Titik GPS.</p>`;
                 },
                 { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
             );
@@ -1342,14 +1483,21 @@
 
         function evaluateGpsValidity() {
             const box = document.getElementById('gpsStatusBox');
+            const containerBox = document.getElementById('gpsStatusContainerBox');
             if (!currentCheckerCoords) {
-                box.innerHTML = '<p class="text-slate-500">Menunggu koordinat GPS HP Anda...</p>';
+                box.innerHTML = '<p class="text-amber-800 font-bold">Menunggu koordinat GPS HP Anda...</p>';
                 return;
             }
             if (!selectedStoreObj) {
+                if (containerBox) containerBox.className = 'p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2';
                 box.innerHTML = `
-                    <p class="text-emerald-700 font-bold">✅ GPS Terkunci: ${currentCheckerCoords.lat.toFixed(6)}, ${currentCheckerCoords.lng.toFixed(6)} (Akurasi ±${currentCheckerCoords.accuracy}m)</p>
-                    <p class="text-amber-700 font-semibold">⚠️ Silakan pilih <strong>Toko Tujuan Bongkar</strong> di atas untuk menghitung jarak radius.</p>
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <p class="text-slate-800 font-extrabold">GPS Terkunci • Pilih Toko Tujuan</p>
+                            <p class="mono-font text-[11px] text-slate-500 mt-0.5">GPS: ${currentCheckerCoords.lat.toFixed(6)}, ${currentCheckerCoords.lng.toFixed(6)}</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 text-[11px] font-extrabold shrink-0">GPS Aktif</span>
+                    </div>
                 `;
                 return;
             }
@@ -1362,37 +1510,66 @@
             );
             const isWithin = dist <= VALID_RADIUS_METERS;
 
+            if (containerBox) {
+                containerBox.className = isWithin
+                    ? 'p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2'
+                    : 'p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-2';
+            }
+
             box.innerHTML = `
-                <div class="flex items-center justify-between flex-wrap gap-2">
-                    <span class="font-bold ${isWithin ? 'text-emerald-700' : 'text-amber-700'}">
-                        ${isWithin ? `✅ DALAM RADIUS TOKO (${dist} meter)` : `⚠️ DI LUAR RADIUS (${dist} meter dari toko)`}
+                <div class="flex items-center justify-between gap-2.5">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                        <span class="w-8 h-8 rounded-xl ${isWithin ? 'bg-emerald-500' : 'bg-amber-500'} text-white flex items-center justify-center text-sm shrink-0">🧭</span>
+                        <div class="min-w-0">
+                            <p class="font-extrabold ${isWithin ? 'text-emerald-950' : 'text-amber-950'} leading-snug">
+                                ${isWithin ? 'Check-In Di Dalam Radius 100m Toko' : 'Check-In Di Luar Radius 100m Toko'}
+                            </p>
+                            <p class="mono-font text-[11px] ${isWithin ? 'text-emerald-800' : 'text-amber-800'} truncate mt-0.5">
+                                Jarak aktual: ${dist}m (${isWithin ? '≤100m' : '>100m'}) • GPS: ${currentCheckerCoords.lat.toFixed(5)}, ${currentCheckerCoords.lng.toFixed(5)}
+                            </p>
+                        </div>
+                    </div>
+                    <span class="px-3 py-1.5 rounded-full ${isWithin ? 'bg-emerald-600' : 'bg-amber-600'} text-white text-[11px] font-extrabold shrink-0">
+                        ${isWithin ? `Dalam Radius (${dist}m)` : `Luar Radius (${dist}m)`}
                     </span>
-                    <span class="mono-font text-[11px] text-slate-500">GPS: ${currentCheckerCoords.lat.toFixed(5)}, ${currentCheckerCoords.lng.toFixed(5)}</span>
                 </div>
-                <p class="text-[11px] ${isWithin ? 'text-emerald-600' : 'text-amber-600'}">
-                    ${isWithin
-                        ? 'Lokasi valid (≤ 100 meter). Anda dapat melanjutkan Check-In.'
-                        : 'Batas radius ideal adalah ≤ 100 meter dari titik koordinat toko. Pastikan Anda sudah berada di area toko.'}
-                </p>
             `;
         }
 
         function showCheckerCheckInForm() {
             document.getElementById('checkerCheckInCard').classList.remove('hidden');
             document.getElementById('checkerActiveSessionCard').classList.add('hidden');
+            if (currentUser) {
+                document.getElementById('checkInDisplayNik').textContent = currentUser.nik;
+                document.getElementById('checkInDisplayName').textContent = currentUser.name;
+            }
+            renderCheckInTruckDrafts();
         }
 
         function submitCheckerCheckIn() {
             if (!selectedStoreObj) {
-                showToast('Pilih Toko Tujuan Bongkar terlebih dahulu!', 'error');
+                showToast('Pilih Toko Tujuan Pengecekan terlebih dahulu!', 'error');
                 return;
             }
+
+            for (let i = 0; i < checkInTruckDrafts.length; i++) {
+                const item = checkInTruckDrafts[i];
+                if (!item.plateNumber.trim() || !item.shipmentNumber.trim()) {
+                    showToast(`Lengkapi Nopol Mobil & No. Shipment untuk Mobil #${i + 1}!`, 'error');
+                    return;
+                }
+                if (item.shipmentNumber.trim().length !== 10) {
+                    showToast(`No. Shipment Mobil #${i + 1} wajib tepat 10 digit!`, 'error');
+                    return;
+                }
+            }
+
             if (!currentCheckerCoords) {
-                showToast('Titik GPS belum terkunci. Klik Perbarui GPS Sekarang!', 'error');
+                showToast('Titik GPS belum terkunci. Klik Perbarui Titik GPS!', 'error');
                 return;
             }
             if (!checkInSelfieDataUrl) {
-                showToast('Wajib ambil Foto Selfie Check-In terlebih dahulu!', 'error');
+                showToast('Wajib ambil Foto Selfie Bukti di Toko terlebih dahulu!', 'error');
                 return;
             }
 
@@ -1404,6 +1581,18 @@
             );
 
             const now = Date.now();
+            const initialTrucks = checkInTruckDrafts.map((draft, idx) => ({
+                id: `TRK_${now}_${idx + 1}`,
+                plateNumber: draft.plateNumber.trim().toUpperCase(),
+                invoiceNumber: draft.shipmentNumber.trim().toUpperCase(),
+                startTime: null,
+                startPhoto: null,
+                stopTime: null,
+                stopPhoto: null,
+                itemCondition: 'Barang Lengkap / Sesuai',
+                notes: ''
+            }));
+
             const newRec = {
                 id: `REC_${currentUser.nik}_${now}`,
                 nik: currentUser.nik,
@@ -1422,24 +1611,15 @@
                 status: 'active',
                 checkInSelfie: checkInSelfieDataUrl,
                 checkOutSelfie: null,
-                trucks: [
-                    {
-                        id: `TRK_${now}_1`,
-                        plateNumber: '',
-                        invoiceNumber: '',
-                        startTime: null,
-                        startPhoto: null,
-                        stopTime: null,
-                        stopPhoto: null,
-                        itemCondition: 'Barang Lengkap / Sesuai',
-                        notes: ''
-                    }
-                ]
+                trucks: initialTrucks
             };
 
             records.unshift(newRec);
+            checkInTruckDrafts = [{ plateNumber: '', shipmentNumber: '' }];
+            currentUser.viewStep = 'unloading';
+            saveSessionState();
             saveRecords(newRec);
-            showToast('Check-In berhasil! Selamat bertugas.', 'success');
+            showToast('Check-In berhasil! Sharelok Live 8 Jam aktif.', 'success');
             showCheckerActiveSession(newRec);
         }
 
@@ -1502,25 +1682,12 @@
                                     class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold uppercase mono-font focus:border-emerald-600 outline-none">
                             </div>
                             <div>
-                                <label class="block text-[11px] font-bold text-slate-600 mb-1">No. Faktur / Surat Jalan</label>
-                                <input type="text" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false"
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">No. Shipment (10 Digit)</label>
+                                <input type="text" maxlength="10" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false"
                                     value="${trk.invoiceNumber || ''}"
-                                    oninput="updateTruckField('${trk.id}', 'invoiceNumber', this.value.toUpperCase())"
+                                    oninput="updateTruckField('${trk.id}', 'invoiceNumber', this.value.toUpperCase().replace(/\\s+/g, ''))"
                                     placeholder="Contoh: N030393789"
                                     class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold uppercase mono-font focus:border-emerald-600 outline-none">
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Nomor Polisi Mobil</label>
-                                <input type="text" value="${trk.plateNumber || ''}" oninput="updateTruckField('${trk.id}', 'plateNumber', this.value.toUpperCase())"
-                                    placeholder="Contoh: L 8979 VH" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold uppercase mono-font outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-bold text-slate-600 mb-1">No. Faktur / Surat Jalan</label>
-                                <input type="text" value="${trk.invoiceNumber || ''}" oninput="updateTruckField('${trk.id}', 'invoiceNumber', this.value.toUpperCase())"
-                                    placeholder="Contoh: N030393789" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold uppercase mono-font outline-none">
                             </div>
                         </div>
 
@@ -1859,23 +2026,33 @@
                 document.getElementById('emailPhotoCountInput').value = `${photoEntries.length} file foto bukti terlampir`;
                 document.getElementById('autoEmailForm').submit();
             } catch (err) {
-                console.warn('Email submission error:', err);
+                console.warn('Auto email submit error:', err);
             }
         }
 
         // =====================================================================
-        // 9. DASHBOARD KABAG, PETA INTERAKTIF & KILL SESI
+        // 9. DASHBOARD PEMANTAUAN KABAG & PETA INTERAKTIF
         // =====================================================================
-        function enterSupervisorApp() {
+        function enterSupervisorApp(isRestore = false) {
             document.getElementById('loginView').classList.add('hidden');
             document.getElementById('topNavbar').classList.remove('hidden');
-            document.getElementById('navUserSubtitle').textContent = `${currentUser.name} (NIK: ${currentUser.nik}) • ${currentUser.roleLabel}`;
+            document.getElementById('navRoleBadge').textContent = currentUser.roleLabel || 'KABAG';
+            document.getElementById('navRoleBadge').className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-100 text-blue-800 uppercase';
+            document.getElementById('navUserSubtitle').textContent = `${currentUser.nik} • ${currentUser.name} (${currentUser.roleLabel})`;
 
-            document.getElementById('welcomeSupervisorName').textContent = currentUser.name;
-            document.getElementById('supervisorWelcomeView').classList.remove('hidden');
+            if (isRestore && currentUser.viewStep === 'dashboard') {
+                startSupervisorWorkMenu();
+            } else {
+                currentUser.viewStep = 'welcome';
+                saveSessionState();
+                document.getElementById('welcomeSupervisorName').textContent = currentUser.name;
+                document.getElementById('supervisorWelcomeView').classList.remove('hidden');
+            }
         }
 
         function startSupervisorWorkMenu() {
+            currentUser.viewStep = 'dashboard';
+            saveSessionState();
             document.getElementById('supervisorWelcomeView').classList.add('hidden');
             document.getElementById('supervisorDashboardView').classList.remove('hidden');
 
@@ -2546,12 +2723,22 @@
         // =====================================================================
         // 11. STARTUP APLIKASI
         // =====================================================================
+        // 11. STARTUP APLIKASI (PULIHKAN HALAMAN TERAKHIR SAAT REFRESH)
+        // =====================================================================
         window.addEventListener('DOMContentLoaded', () => {
             loadLocalState();
             populateLoginNikDropdowns();
             initLoginHeaderGps();
             updateLiveClocks();
             setInterval(updateLiveClocks, 1000);
+
+            if (currentUser) {
+                if (currentUser.role === 'checker') {
+                    enterCheckerApp(true);
+                } else if (currentUser.role === 'supervisor') {
+                    enterSupervisorApp(true);
+                }
+            }
         });
     </script>
 </body>

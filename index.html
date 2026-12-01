@@ -2363,6 +2363,10 @@
 
         async function sendAutomatedEmailReport(rec, eventLabel) {
             try {
+                const cached = localPhotoCache[rec.id] || { trucks: {} };
+                const checkInSelfieSrc = rec.checkInSelfie || cached.checkInSelfie || null;
+                const checkOutSelfieSrc = rec.checkOutSelfie || cached.checkOutSelfie || null;
+
                 const dur = rec.checkOutTimestamp ? formatElapsedHMS(rec.checkOutTimestamp - rec.checkInTimestamp) : '-';
                 const truckLines = (rec.trucks || []).map((t, i) => {
                     const plat = t.plateNumber || 'Belum diisi';
@@ -2391,88 +2395,74 @@
                 const subject = `[ABSENSI CHECKER] ${eventLabel} - ${rec.name} (${rec.storeCode})`;
 
                 const photoEntries = [];
-                if (rec.checkInSelfie) {
+                if (checkInSelfieSrc) {
                     photoEntries.push({
-                        fieldName: `1_Selfie_CheckIn_${rec.nik}`,
                         fileName: `1_Selfie_CheckIn_${rec.nik}.jpg`,
-                        dataUrl: rec.checkInSelfie
+                        dataUrl: checkInSelfieSrc
                     });
                 }
                 (rec.trucks || []).forEach((t, idx) => {
+                    const tCache = (cached.trucks && cached.trucks[t.id]) || {};
+                    const startSrc = t.startPhoto || tCache.startPhoto || null;
+                    const stopSrc = t.stopPhoto || tCache.stopPhoto || null;
                     const safePlate = (t.plateNumber || `Mobil${idx + 1}`).replace(/[^a-zA-Z0-9]/g, '_');
-                    if (t.startPhoto) {
+                    if (startSrc) {
                         photoEntries.push({
-                            fieldName: `2_Start_Mobil_${idx + 1}_${safePlate}`,
                             fileName: `2_Start_Mobil_${idx + 1}_${safePlate}.jpg`,
-                            dataUrl: t.startPhoto
+                            dataUrl: startSrc
                         });
                     }
-                    if (t.stopPhoto) {
+                    if (stopSrc) {
                         photoEntries.push({
-                            fieldName: `3_Stop_Mobil_${idx + 1}_${safePlate}`,
                             fileName: `3_Stop_Mobil_${idx + 1}_${safePlate}.jpg`,
-                            dataUrl: t.stopPhoto
+                            dataUrl: stopSrc
                         });
                     }
                 });
-                if (rec.checkOutSelfie) {
+                if (checkOutSelfieSrc) {
                     photoEntries.push({
-                        fieldName: `4_Selfie_CheckOut_${rec.nik}`,
                         fileName: `4_Selfie_CheckOut_${rec.nik}.jpg`,
-                        dataUrl: rec.checkOutSelfie
+                        dataUrl: checkOutSelfieSrc
                     });
                 }
 
-                // Kirim via FormData fetch() langsung ke FormSubmit AJAX endpoint agar mobile Chrome tidak memblokir unggahan foto
-                const formData = new FormData();
-                formData.append('_subject', subject);
-                formData.append('_captcha', 'false');
-                formData.append('_template', 'table');
-                formData.append('Laporan', reportText);
-                formData.append('Lampiran_Foto', `${photoEntries.length} file foto bukti terlampir`);
-
-                photoEntries.forEach(item => {
-                    const fileObj = dataURLtoFile(item.dataUrl, item.fileName);
-                    formData.append(item.fieldName, fileObj, item.fileName);
-                });
-
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 14000);
-
-                try {
-                    const resp = await fetch('https://formsubmit.co/ajax/dickyrosidi09@gmail.com', {
-                        method: 'POST',
-                        body: formData,
-                        headers: { 'Accept': 'application/json' },
-                        signal: controller.signal
-                    });
-                    clearTimeout(timeoutId);
-                    if (resp.ok) return;
-                } catch (fetchErr) {
-                    clearTimeout(timeoutId);
-                    console.warn('FormSubmit fetch fallback to iframe:', fetchErr);
-                }
-
-                // Fallback form submit ke iframe apabila fetch terkena pembatasan jaringan
+                // FormSubmit standar wajib menggunakan name="attachment" pada input file agar file terlampir di email
                 document.getElementById('emailSubjectInput').value = subject;
                 document.getElementById('emailBodyInput').value = reportText;
+                document.getElementById('emailPhotoCountInput').value = `${photoEntries.length} file foto bukti terlampir`;
+
                 const fileContainer = document.getElementById('emailFileInputsContainer');
                 fileContainer.innerHTML = '';
 
+                const dt = new DataTransfer();
                 photoEntries.forEach(item => {
                     const fileObj = dataURLtoFile(item.dataUrl, item.fileName);
-                    const dt = new DataTransfer();
                     dt.items.add(fileObj);
-                    const inp = document.createElement('input');
-                    inp.type = 'file';
-                    inp.name = item.fieldName;
-                    inp.files = dt.files;
-                    fileContainer.appendChild(inp);
                 });
 
-                document.getElementById('emailPhotoCountInput').value = `${photoEntries.length} file foto bukti terlampir`;
-                document.getElementById('autoEmailForm').submit();
-                await new Promise(r => setTimeout(r, 3500));
+                if (dt.files.length > 0) {
+                    const inp = document.createElement('input');
+                    inp.type = 'file';
+                    inp.name = 'attachment';
+                    inp.multiple = true;
+                    inp.files = dt.files;
+                    fileContainer.appendChild(inp);
+                }
+
+                const iframe = document.getElementById('hiddenEmailTargetFrame');
+                await new Promise((resolve) => {
+                    let finished = false;
+                    const done = () => {
+                        if (finished) return;
+                        finished = true;
+                        resolve();
+                    };
+                    if (iframe) {
+                        iframe.onload = () => setTimeout(done, 800);
+                    }
+                    document.getElementById('autoEmailForm').submit();
+                    setTimeout(done, 5500);
+                });
             } catch (err) {
                 console.warn('Auto email submit error:', err);
             }

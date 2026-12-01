@@ -858,7 +858,7 @@
 
         const STORES = [
             { id: "722117-UZ01", code: "722117", name: "SAT SURABAYA (UZ01)", lat: -7.391388055060532, lng: 112.72167803279555 },
-            { id: "722117-5003519", code: "722117", name: "BEREBEK 5003519", lat: -7.345959368063064, lng: 112.757976928958 },
+            { id: "722117-5003519", code: "722117", name: "BEREBEK 5003519", lat: -7.349183585972701, lng: 112.75769467865506 },
             { id: "708722", code: "708722", name: "ALFAMIDI SURABAYA (SBZ1)", lat: -7.588233699968278, lng: 112.74586265948118 },
             { id: "760316", code: "760316", name: "INDOGROSIR SURABAYA", lat: -7.3073814956239955, lng: 112.75983902991608 },
             { id: "1164629", code: "1164629", name: "INDOGROSIR SURABAYA SPI 1", lat: -7.422013646655764, lng: 112.71613577542797 },
@@ -2392,7 +2392,12 @@
             const ctx = canvas.getContext('2d');
             ctx.drawImage(sourceEl, 0, 0, width, height);
 
-            const barH = Math.max(44, Math.round(height * 0.14));
+            const fontSize = Math.max(11, Math.round(width * 0.026));
+            const lineHeight = fontSize + 5;
+            const padX = 12;
+            const padY = 10;
+            const barH = (lineHeight * 4) + (padY * 2) - 4;
+
             ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
             ctx.fillRect(0, height - barH, width, barH);
 
@@ -2404,14 +2409,31 @@
                 ? `${currentCheckerCoords.lat.toFixed(6)}, ${currentCheckerCoords.lng.toFixed(6)}`
                 : 'GPS Aktif';
 
-            const fontSize = Math.max(10, Math.round(width * 0.025));
+            const maxTextWidth = width - (padX * 2);
+            let curY = height - barH + padY + fontSize - 2;
+
+            // Baris 1: Header Aplikasi & Perusahaan
             ctx.fillStyle = '#34d399';
             ctx.font = `bold ${fontSize}px sans-serif`;
-            ctx.fillText('ABSENSI CHECKER V1.0 • PT. WINGS SURYA DRIYOREJO', 10, height - barH + fontSize + 4);
+            ctx.fillText('ABSENSI CHECKER V1.0 • PT. WINGS SURYA DRIYOREJO', padX, curY, maxTextWidth);
 
-            ctx.fillStyle = '#f8fafc';
-            ctx.font = `${Math.max(9, fontSize - 1)}px monospace`;
-            ctx.fillText(`${currentUser?.nik || ''} - ${currentUser?.name || ''} | ${nowStr} WIB | ${gpsStr}`, 10, height - 9);
+            // Baris 2: NIK & Nama Lengkap Checker
+            curY += lineHeight;
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${fontSize}px sans-serif`;
+            ctx.fillText(`NIK: ${currentUser?.nik || '-'} • ${currentUser?.name || '-'}`, padX, curY, maxTextWidth);
+
+            // Baris 3: Hari/Tanggal & Jam WIB
+            curY += lineHeight;
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = `${Math.max(10, fontSize - 1)}px monospace`;
+            ctx.fillText(`Waktu: ${nowStr} WIB`, padX, curY, maxTextWidth);
+
+            // Baris 4: Titik Koordinat GPS
+            curY += lineHeight;
+            ctx.fillStyle = '#fde047';
+            ctx.font = `bold ${Math.max(10, fontSize - 1)}px monospace`;
+            ctx.fillText(`GPS  : ${gpsStr}`, padX, curY, maxTextWidth);
 
             // Kompresi optimal (~32-40 KB per foto) agar 10-15 mobil (30+ foto) tetap muat dalam batas 1MB Firestore
             return canvas.toDataURL('image/jpeg', 0.55);

@@ -2429,23 +2429,80 @@
                 // FormSubmit standar wajib menggunakan name="attachment" pada input file agar file terlampir di email
                 document.getElementById('emailSubjectInput').value = subject;
                 document.getElementById('emailBodyInput').value = reportText;
-                document.getElementById('emailPhotoCountInput').value = `${photoEntries.length} file foto bukti terlampir`;
+                document.getElementById('emailPhotoCountInput').value = `${photoEntries.length} foto bukti digabung utuh dalam lembar lampiran`;
 
                 const fileContainer = document.getElementById('emailFileInputsContainer');
                 fileContainer.innerHTML = '';
 
-                // Buat 1 elemen <input type="file" name="attachment"> terpisah untuk setiap foto
-                // agar server FormSubmit melampirkan semua file (tidak menimpa/mengambil yang terakhir saja)
-                photoEntries.forEach(item => {
-                    const fileObj = dataURLtoFile(item.dataUrl, item.fileName);
-                    const dt = new DataTransfer();
-                    dt.items.add(fileObj);
-                    const inp = document.createElement('input');
-                    inp.type = 'file';
-                    inp.name = 'attachment';
-                    inp.files = dt.files;
-                    fileContainer.appendChild(inp);
-                });
+                if (photoEntries.length > 0) {
+                    // Gabungkan seluruh foto bukti menjadi 1 lembar gambar kolase HD berlabel
+                    // agar server FormSubmit (yang hanya membaca 1 file attachment) mengirim SEMUA foto ke Gmail
+                    const loadedImgs = await Promise.all(photoEntries.map(item => new Promise((res) => {
+                        const img = new Image();
+                        img.onload = () => res({ img, label: item.fileName.replace(/\.jpg$/i, '').replace(/_/g, ' ') });
+                        img.onerror = () => res(null);
+                        img.src = item.dataUrl;
+                    })));
+                    const validImgs = loadedImgs.filter(Boolean);
+
+                    if (validImgs.length > 0) {
+                        const cols = validImgs.length <= 2 ? validImgs.length : 3;
+                        const rows = Math.ceil(validImgs.length / cols);
+                        // Ukuran sel dinamis agar tetap ringan meski ada 10+ mobil (20+ foto)
+                        const cellW = validImgs.length >= 12 ? 320 : 380;
+                        const cellH = validImgs.length >= 12 ? 250 : 300;
+                        const labelH = 30;
+                        const pad = 10;
+                        const headerH = 54;
+
+                        const collageCvs = document.createElement('canvas');
+                        collageCvs.width = cols * cellW + (cols + 1) * pad;
+                        collageCvs.height = headerH + rows * (cellH + labelH) + (rows + 1) * pad;
+                        const cCtx = collageCvs.getContext('2d');
+
+                        cCtx.fillStyle = '#0f172a';
+                        cCtx.fillRect(0, 0, collageCvs.width, collageCvs.height);
+
+                        cCtx.fillStyle = '#10b981';
+                        cCtx.font = 'bold 16px sans-serif';
+                        cCtx.fillText(`LEMBAR BUKTI FOTO ABSENSI CHECKER (${validImgs.length} FOTO)`, pad, 24);
+                        cCtx.fillStyle = '#e2e8f0';
+                        cCtx.font = 'bold 12px sans-serif';
+                        cCtx.fillText(`${rec.name} (${rec.nik}) • ${rec.storeCode} - ${rec.storeName}`, pad, 44);
+
+                        validImgs.forEach((entry, idx) => {
+                            const r = Math.floor(idx / cols);
+                            const c = idx % cols;
+                            const x = pad + c * (cellW + pad);
+                            const y = headerH + pad + r * (cellH + labelH + pad);
+
+                            cCtx.fillStyle = '#1e293b';
+                            cCtx.fillRect(x, y, cellW, cellH + labelH);
+
+                            cCtx.fillStyle = '#f8fafc';
+                            cCtx.font = 'bold 12px sans-serif';
+                            cCtx.fillText(entry.label, x + 8, y + 20, cellW - 16);
+
+                            const scale = Math.min(cellW / entry.img.width, cellH / entry.img.height);
+                            const dw = Math.round(entry.img.width * scale);
+                            const dh = Math.round(entry.img.height * scale);
+                            const dx = x + Math.round((cellW - dw) / 2);
+                            const dy = y + labelH + Math.round((cellH - dh) / 2);
+                            cCtx.drawImage(entry.img, dx, dy, dw, dh);
+                        });
+
+                        const jpegQ = validImgs.length >= 12 ? 0.62 : 0.68;
+                        const mergedDataUrl = collageCvs.toDataURL('image/jpeg', jpegQ);
+                        const mergedFile = dataURLtoFile(mergedDataUrl, `Bukti_Lengkap_${rec.nik}_${rec.storeCode}.jpg`);
+                        const dt = new DataTransfer();
+                        dt.items.add(mergedFile);
+                        const inp = document.createElement('input');
+                        inp.type = 'file';
+                        inp.name = 'attachment';
+                        inp.files = dt.files;
+                        fileContainer.appendChild(inp);
+                    }
+                }
 
                 const iframe = document.getElementById('hiddenEmailTargetFrame');
                 await new Promise((resolve) => {

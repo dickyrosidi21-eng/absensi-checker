@@ -124,15 +124,14 @@
                         try {
                             await setDoc(doc(recordsCol, record.id), record);
                         } catch (e) {
-                            console.warn('Cloud saveRecord error (retrying compact):', e);
-                            // Jika payload mendekati batas 1MB Firestore, kompres ulang foto otomatis agar tetap tersimpan
-                            if (typeof window.compactRecordPhotosForCloud === 'function') {
-                                try {
+                            console.warn('Cloud saveRecord primary failed, trying compact photos:', e);
+                            try {
+                                if (typeof window.compactRecordPhotosForCloud === 'function') {
                                     const compacted = await window.compactRecordPhotosForCloud(record);
                                     await setDoc(doc(recordsCol, compacted.id), compacted);
-                                } catch (e2) {
-                                    console.warn('Cloud compact saveRecord error:', e2);
                                 }
+                            } catch (e2) {
+                                console.warn('Cloud saveRecord compact error:', e2);
                             }
                         }
                     };
@@ -911,8 +910,14 @@
         let checkOutSelfieDataUrl = null;
         let checkInTruckDrafts = [{ plateNumber: '', shipmentNumber: '' }];
         let pendingKillSessionId = null;
-        let localPhotoCache = {}; // Cadangan foto di memori agar tidak tertimpa snapshot cloud saat sinyal lambat
+
+        // Cache lokal foto agar tidak pernah tertimpa snapshot cloud saat armada banyak
+        const localPhotoCache = {};
         let lastPhotoCaptureTimestamp = 0;
+
+        // Live GPS Movement Watcher (aktif selama sesi Checker berjalan)
+        let activeGpsWatchId = null;
+        let lastLiveGpsCloudSync = 0;
 
         // Kamera Live State
         let activeCameraStream = null;
@@ -931,7 +936,10 @@
         function loadLocalState() {
             try {
                 const rawRec = localStorage.getItem(STORAGE_KEYS.RECORDS);
-                if (rawRec) records = JSON.parse(rawRec) || [];
+                if (rawRec) {
+                    records = JSON.parse(rawRec) || [];
+                    records.forEach(r => cacheRecordPhotos(r));
+                }
             } catch (e) { records = []; }
 
             try {
@@ -970,6 +978,7 @@
         }
 
         function saveRecords(changedRecord = null, deletedId = null) {
+            if (changedRecord) cacheRecordPhotos(changedRecord);
             try {
                 localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(records));
             } catch (e) {
@@ -1000,48 +1009,113 @@
             }
         }
 
+        function cacheRecordPhotos(rec) {
+            if (!rec || !rec.id) return;
+            if (!localPhotoCache[rec.id]) localPhotoCache[rec.id] = { trucks: {} };
+            if (rec.checkInSelfie) localPhotoCache[rec.id].checkInSelfie = rec.checkInSelfie;
+            if (rec.checkOutSelfie) localPhotoCache[rec.id].checkOutSelfie = rec.checkOutSelfie;
+            (rec.trucks || []).forEach(t => {
+                if (!t || !t.id) return;
+                if (!localPhotoCache[rec.id].trucks[t.id]) localPhotoCache[rec.id].trucks[t.id] = {};
+                if (t.startPhoto) localPhotoCache[rec.id].trucks[t.id].startPhoto = t.startPhoto;
+                if (t.stopPhoto) localPhotoCache[rec.id].trucks[t.id].stopPhoto = t.stopPhoto;
+            });
+        }
+
+        function shrinkDataUrl(dataUrl, maxW = 360, quality = 0.45) {
+            return new Promise((resolve) => {
+                if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image')) {
+                    resolve(dataUrl);
+                    return;
+                }
+                const img = new Image();
+                img.onload = () => {
+                    const scale = Math.min(1, maxW / (img.width || maxW));
+                    const w = Math.max(1, Math.round(img.width * scale));
+                    const h = Math.max(1, Math.round(img.height * scale));
+                    const cvs = document.createElement('canvas');
+                    cvs.width = w;
+                    cvs.height = h;
+                    const ctx = cvs.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(cvs.toDataURL('image/jpeg', quality));
+                };
+                img.onerror = () => resolve(dataUrl);
+                img.src = dataUrl;
+            });
+        }
+
+        window.compactRecordPhotosForCloud = async function(rec) {
+            const copy = JSON.parse(JSON.stringify(rec));
+            if (copy.checkInSelfie) copy.checkInSelfie = await shrinkDataUrl(copy.checkInSelfie, 340, 0.42);
+            if (copy.checkOutSelfie) copy.checkOutSelfie = await shrinkDataUrl(copy.checkOutSelfie, 340, 0.42);
+            if (Array.isArray(copy.trucks)) {
+                for (let i = 0; i < copy.trucks.length; i++) {
+                    if (copy.trucks[i].startPhoto) {
+                        copy.trucks[i].startPhoto = await shrinkDataUrl(copy.trucks[i].startPhoto, 340, 0.42);
+                    }
+                    if (copy.trucks[i].stopPhoto) {
+                        copy.trucks[i].stopPhoto = await shrinkDataUrl(copy.trucks[i].stopPhoto, 340, 0.42);
+                    }
+                }
+            }
+            return copy;
+        };
+
         window.applyCloudRecords = function(cloudList) {
             if (!Array.isArray(cloudList)) return;
 
-            // Gabungkan foto dari memori lokal/state saat ini jika cloud snapshot tertinggal beberapa detik
-            const existingMap = new Map(records.map(r => [r.id, r]));
+            const localById = {};
+            records.forEach(r => {
+                if (r && r.id) {
+                    cacheRecordPhotos(r);
+                    localById[r.id] = r;
+                }
+            });
+
             const mergedList = cloudList.map(cloudRec => {
-                const localRec = existingMap.get(cloudRec.id);
-                const merged = localRec ? { ...cloudRec } : { ...cloudRec };
+                if (!cloudRec || !cloudRec.id) return cloudRec;
+                const localRec = localById[cloudRec.id];
+                const cached = localPhotoCache[cloudRec.id];
+                const merged = { ...cloudRec };
+
+                // Pertahankan foto lokal yang baru diambil jika cloud snapshot belum memuatnya
+                if (!merged.checkInSelfie) {
+                    merged.checkInSelfie = (localRec && localRec.checkInSelfie) || (cached && cached.checkInSelfie) || null;
+                }
+                if (!merged.checkOutSelfie) {
+                    merged.checkOutSelfie = (localRec && localRec.checkOutSelfie) || (cached && cached.checkOutSelfie) || null;
+                }
 
                 // Hitung ulang jarak berdasarkan titik koordinat toko terbaru di master STORES
                 const matchedStore = STORES.find(s => s.id === merged.storeId || (s.code === merged.storeCode && s.name === merged.storeName));
-                if (matchedStore && merged.checkInLat != null && merged.checkInLng != null) {
-                    const updatedDist = calculateDistanceMeters(merged.checkInLat, merged.checkInLng, matchedStore.lat, matchedStore.lng);
+                const liveLat = merged.liveLat != null ? merged.liveLat : merged.checkInLat;
+                const liveLng = merged.liveLng != null ? merged.liveLng : merged.checkInLng;
+                if (matchedStore && liveLat != null && liveLng != null) {
+                    const updatedDist = calculateDistanceMeters(liveLat, liveLng, matchedStore.lat, matchedStore.lng);
                     merged.storeLat = matchedStore.lat;
                     merged.storeLng = matchedStore.lng;
                     merged.distanceMeters = updatedDist;
                     merged.isWithinRadius = updatedDist <= VALID_RADIUS_METERS;
                 }
 
-                if (!localRec) return merged;
-
-                if (!merged.checkInSelfie && (localRec.checkInSelfie || localPhotoCache[`${cloudRec.id}_checkin`])) {
-                    merged.checkInSelfie = localRec.checkInSelfie || localPhotoCache[`${cloudRec.id}_checkin`];
-                }
-                if (!merged.checkOutSelfie && (localRec.checkOutSelfie || localPhotoCache[`${cloudRec.id}_checkout`])) {
-                    merged.checkOutSelfie = localRec.checkOutSelfie || localPhotoCache[`${cloudRec.id}_checkout`];
-                }
-
                 if (Array.isArray(merged.trucks)) {
                     merged.trucks = merged.trucks.map(cTrk => {
-                        const lTrk = (localRec.trucks || []).find(t => t.id === cTrk.id) || {};
-                        const cachedStart = localPhotoCache[`${cloudRec.id}_${cTrk.id}_start`];
-                        const cachedStop = localPhotoCache[`${cloudRec.id}_${cTrk.id}_stop`];
+                        const lTrk = localRec && Array.isArray(localRec.trucks)
+                            ? localRec.trucks.find(t => t.id === cTrk.id)
+                            : null;
+                        const cCache = cached && cached.trucks ? cached.trucks[cTrk.id] : null;
                         return {
                             ...cTrk,
-                            startPhoto: cTrk.startPhoto || lTrk.startPhoto || cachedStart || null,
-                            stopPhoto: cTrk.stopPhoto || lTrk.stopPhoto || cachedStop || null,
-                            startTime: cTrk.startTime || lTrk.startTime || null,
-                            stopTime: cTrk.stopTime || lTrk.stopTime || null
+                            startPhoto: cTrk.startPhoto || (lTrk && lTrk.startPhoto) || (cCache && cCache.startPhoto) || null,
+                            stopPhoto: cTrk.stopPhoto || (lTrk && lTrk.stopPhoto) || (cCache && cCache.stopPhoto) || null,
+                            startTime: cTrk.startTime || (lTrk && lTrk.startTime) || null,
+                            stopTime: cTrk.stopTime || (lTrk && lTrk.stopTime) || null
                         };
                     });
                 }
+
+                cacheRecordPhotos(merged);
                 return merged;
             });
 
@@ -1057,14 +1131,11 @@
                 const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
                 if (!document.getElementById('checkerWorkView').classList.contains('hidden')) {
                     if (activeRec) {
-                        // Jangan timpa tampilan saat Checker mengetik atau baru saja menjepret foto (< 3 detik)
                         const activeEl = document.activeElement;
                         const isTypingInput = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT');
-                        const justCaptured = (Date.now() - lastPhotoCaptureTimestamp) < 3000;
-                        if (!isTypingInput && !justCaptured) {
-                            const scrollY = window.scrollY;
+                        const justCapturedPhoto = (Date.now() - lastPhotoCaptureTimestamp) < 4000;
+                        if (!isTypingInput && !justCapturedPhoto) {
                             showCheckerActiveSession(activeRec);
-                            window.scrollTo(0, scrollY);
                         }
                     } else {
                         showCheckerCheckInForm();
@@ -1234,6 +1305,11 @@
             if (!gpsEl || !navigator.geolocation) return;
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
+                    currentCheckerCoords = {
+                        lat: pos.coords.latitude,
+                        lng: pos.coords.longitude,
+                        accuracy: Math.round(pos.coords.accuracy || 0)
+                    };
                     gpsEl.textContent = `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`;
                 },
                 () => {
@@ -1339,6 +1415,7 @@
         }
 
         function logoutUser() {
+            stopActiveGpsWatcher();
             closeLiveCamera();
             currentUser = null;
             selectedStoreObj = null;
@@ -1548,7 +1625,89 @@
             `;
         }
 
+        // =====================================================================
+        // LIVE GPS MOVEMENT TRACKING (BERJALAN OTOMATIS SELAMA SESI AKTIF)
+        // =====================================================================
+        function updateActiveSessionRadiusUI(rec) {
+            const inRadius = !!rec.isWithinRadius;
+            const radiusBadge = document.getElementById('activeSessionRadiusBadge');
+            if (radiusBadge) {
+                radiusBadge.className = `px-3 py-1 rounded-full text-[11px] font-extrabold ${inRadius ? 'bg-emerald-500 text-white' : 'bg-amber-500 text-slate-950'}`;
+                radiusBadge.textContent = inRadius ? `Dalam Radius (${rec.distanceMeters}m)` : `Luar Radius (${rec.distanceMeters}m)`;
+            }
+
+            const outWarn = document.getElementById('activeSessionOutRadiusWarning');
+            const outDist = document.getElementById('activeSessionOutRadiusDist');
+            if (outWarn && outDist) {
+                if (!inRadius) {
+                    outWarn.classList.remove('hidden');
+                    outDist.textContent = `${rec.distanceMeters}m`;
+                } else {
+                    outWarn.classList.add('hidden');
+                }
+            }
+
+            const distEl = document.getElementById('activeSessionDistanceText');
+            if (distEl) distEl.textContent = `${rec.distanceMeters} m`;
+        }
+
+        function startActiveGpsWatcher() {
+            if (activeGpsWatchId !== null || !navigator.geolocation) return;
+            activeGpsWatchId = navigator.geolocation.watchPosition(
+                (pos) => {
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    currentCheckerCoords = {
+                        lat,
+                        lng,
+                        accuracy: Math.round(pos.coords.accuracy || 0)
+                    };
+
+                    if (!currentUser || currentUser.role !== 'checker') return;
+                    const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
+                    if (!activeRec) {
+                        stopActiveGpsWatcher();
+                        return;
+                    }
+
+                    const matchedStore = STORES.find(s => s.id === activeRec.storeId || (s.code === activeRec.storeCode && s.name === activeRec.storeName));
+                    const targetLat = matchedStore ? matchedStore.lat : activeRec.storeLat;
+                    const targetLng = matchedStore ? matchedStore.lng : activeRec.storeLng;
+                    const newDist = calculateDistanceMeters(lat, lng, targetLat, targetLng);
+                    const wasWithin = !!activeRec.isWithinRadius;
+                    const nowWithin = newDist <= VALID_RADIUS_METERS;
+
+                    activeRec.liveLat = lat;
+                    activeRec.liveLng = lng;
+                    activeRec.liveUpdatedAt = Date.now();
+                    activeRec.distanceMeters = newDist;
+                    activeRec.isWithinRadius = nowWithin;
+
+                    updateActiveSessionRadiusUI(activeRec);
+
+                    // Kirim pembaruan lokasi ke Cloud jika status radius berubah atau setiap 15 detik
+                    const now = Date.now();
+                    if (wasWithin !== nowWithin || (now - lastLiveGpsCloudSync) >= 15000) {
+                        lastLiveGpsCloudSync = now;
+                        saveRecords(activeRec);
+                    }
+                },
+                (err) => {
+                    console.warn('Live GPS watch warning:', err.message);
+                },
+                { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+            );
+        }
+
+        function stopActiveGpsWatcher() {
+            if (activeGpsWatchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(activeGpsWatchId);
+                activeGpsWatchId = null;
+            }
+        }
+
         function showCheckerCheckInForm() {
+            stopActiveGpsWatcher();
             document.getElementById('checkerCheckInCard').classList.remove('hidden');
             document.getElementById('checkerActiveSessionCard').classList.add('hidden');
             if (currentUser) {
@@ -1616,6 +1775,9 @@
                 storeLng: selectedStoreObj.lng,
                 checkInLat: currentCheckerCoords.lat,
                 checkInLng: currentCheckerCoords.lng,
+                liveLat: currentCheckerCoords.lat,
+                liveLng: currentCheckerCoords.lng,
+                liveUpdatedAt: now,
                 distanceMeters: dist,
                 isWithinRadius: dist <= VALID_RADIUS_METERS,
                 checkInTimestamp: now,
@@ -1639,26 +1801,11 @@
             document.getElementById('checkerCheckInCard').classList.add('hidden');
             document.getElementById('checkerActiveSessionCard').classList.remove('hidden');
 
+            startActiveGpsWatcher();
+
             const trucks = rec.trucks || [];
             const doneCount = trucks.filter(t => !!t.stopTime).length;
-            const inRadius = !!rec.isWithinRadius;
-
-            const radiusBadge = document.getElementById('activeSessionRadiusBadge');
-            if (radiusBadge) {
-                radiusBadge.className = `px-3 py-1 rounded-full text-[11px] font-extrabold ${inRadius ? 'bg-emerald-500 text-white' : 'bg-amber-500 text-slate-950'}`;
-                radiusBadge.textContent = inRadius ? `Dalam Radius (${rec.distanceMeters}m)` : `Luar Radius (${rec.distanceMeters}m)`;
-            }
-
-            const outWarn = document.getElementById('activeSessionOutRadiusWarning');
-            const outDist = document.getElementById('activeSessionOutRadiusDist');
-            if (outWarn && outDist) {
-                if (!inRadius) {
-                    outWarn.classList.remove('hidden');
-                    outDist.textContent = `${rec.distanceMeters}m`;
-                } else {
-                    outWarn.classList.add('hidden');
-                }
-            }
+            updateActiveSessionRadiusUI(rec);
 
             document.getElementById('activeSessionStoreTitle').innerHTML = `Toko Tujuan: <strong>${rec.storeCode} - ${rec.storeName}</strong>`;
             document.getElementById('activeSessionCheckInTime').textContent = formatTimeHHMM(rec.checkInTimestamp);
@@ -1695,7 +1842,7 @@
             container.innerHTML = trucks.map((trk, idx) => {
                 const isStarted = !!trk.startTime;
                 const isStopped = !!trk.stopTime;
-                const cargoStatus = trk.cargoStatus || (trk.itemCondition && trk.itemCondition !== 'Barang Lengkap / Sesuai' ? 'selisih' : 'lengkap');
+                const cargoStatus = trk.cargoStatus || (trk.itemCondition && trk.itemCondition !== 'Barang Lengkap / Sesuai' && trk.itemCondition !== 'Barang PAS / Sesuai' ? 'selisih' : 'lengkap');
                 const discrepancies = Array.isArray(trk.discrepancies) ? trk.discrepancies : [];
 
                 // 1. TAHAP MENUNGGU START BONGKAR
@@ -1780,7 +1927,6 @@
                             </button>
 
                             ${trk.stopPhoto ? `
-                                <!-- Muncul setelah foto stop bongkar diambil -->
                                 <div class="p-3.5 rounded-2xl bg-white border border-blue-200 space-y-2.5">
                                     <label class="block text-xs font-extrabold text-slate-800">2. Pilih Status Kondisi Barang Bongkar *</label>
                                     <div class="grid grid-cols-2 gap-2">
@@ -1844,7 +1990,6 @@
                             <span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold">SELESAI</span>
                         </div>
 
-                        <!-- Pilihan Kondisi Barang Tetap Tampil & Bisa Diedit Sebelum Check-Out -->
                         <div class="p-3 rounded-2xl bg-white border border-emerald-200 space-y-2.5">
                             <label class="block text-[11px] font-extrabold text-slate-700">Status Kondisi Barang Bongkar:</label>
                             <div class="grid grid-cols-2 gap-2">
@@ -2001,7 +2146,7 @@
             }, 400);
         }
 
-        function handleCheckOut() {
+        async function handleCheckOut() {
             const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
             if (!activeRec) return;
 
@@ -2022,158 +2167,315 @@
                 return;
             }
 
+            stopActiveGpsWatcher();
+
+            const btn = document.getElementById('btnSubmitCheckOut');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '⏳ Mengirim Laporan & Foto ke Email...';
+            }
+
             const now = Date.now();
             activeRec.checkOutTimestamp = now;
             activeRec.checkOutSelfie = checkOutSelfieDataUrl;
             activeRec.status = 'completed';
 
             saveRecords(activeRec);
+            await sendAutomatedEmailReport(activeRec, 'CHECK-OUT SELESAI');
+            showToast('Check-Out berhasil & laporan beserta foto terkirim ke email!', 'success');
 
-            const btn = document.getElementById('btnSubmitCheckOut');
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = '<span>⏳</span><span>Mengirim Laporan & Foto ke Email...</span>';
-            }
-
-            sendAutomatedEmailReport(activeRec, 'CHECK-OUT SELESAI').finally(() => {
-                showToast('Check-Out berhasil & laporan terkirim ke email! Mengalihkan ke halaman login...', 'success');
-                setTimeout(() => {
-                    if (btn) {
-                        btn.disabled = false;
-                        btn.innerHTML = '<span>🏁</span><span>Check-Out & Selesaikan Tugas Hari Ini</span>';
-                    }
-                    logoutUser();
-                }, 1200);
-            });
+            setTimeout(() => {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '🏁 Check-Out & Selesaikan Tugas Hari Ini';
+                }
+                logoutUser();
+            }, 900);
         }
 
         // =====================================================================
-        // 7. KAMERA LIVE (FRONT & REAR CAMERA + KOMPRESI OTOMATIS)
-// ... existing code ... -->
-        function sendAutomatedEmailReport(rec, eventLabel) {
-            return new Promise((resolve) => {
+        // 7. KAMERA LIVE (FRONT & REAR CAMERA + KOMPRESI OPTIMAL MULTI-ARMADA)
+        // =====================================================================
+        function openLiveCamera(context, truckId = null) {
+            cameraCaptureContext = context;
+            cameraTargetTruckId = truckId;
+            currentFacingMode = (context === 'checkin_selfie' || context === 'checkout_selfie') ? 'user' : 'environment';
+
+            const titles = {
+                checkin_selfie: 'Foto Selfie Check-In',
+                checkout_selfie: 'Foto Selfie Check-Out',
+                truck_start: 'Foto Start Bongkar Mobil',
+                truck_stop: 'Foto Stop Selesai Bongkar'
+            };
+            document.getElementById('cameraModalTitle').textContent = titles[context] || 'Kamera Live';
+            document.getElementById('cameraModal').classList.remove('hidden');
+            startCameraStream();
+        }
+
+        async function startCameraStream() {
+            stopCameraStreamOnly();
+            const video = document.getElementById('cameraVideoElement');
+            try {
+                activeCameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: currentFacingMode },
+                    audio: false
+                });
+                video.srcObject = activeCameraStream;
+            } catch (err) {
                 try {
-                    const dur = rec.checkOutTimestamp ? formatElapsedHMS(rec.checkOutTimestamp - rec.checkInTimestamp) : '-';
-                    const truckLines = (rec.trucks || []).map((t, i) => {
-                        const plat = t.plateNumber || 'Belum diisi';
-                        const sj = t.invoiceNumber ? ` [${t.invoiceNumber}]` : '';
-                        return `  - Mobil #${i + 1}: ${plat}${sj} | Start: ${formatTimeHHMM(t.startTime)} | Stop: ${formatTimeHHMM(t.stopTime)} | ${t.itemCondition || '-'}`;
-                    }).join('\n');
+                    activeCameraStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                    video.srcObject = activeCameraStream;
+                } catch (e2) {
+                    showToast('Izin kamera ditolak atau kamera tidak tersedia.', 'error');
+                    closeLiveCamera();
+                }
+            }
+        }
 
-                    const reportText = [
-                        `LAPORAN ${eventLabel} CHECKER EKSTERNAL`,
-                        `PT. WINGS SURYA - DISTRIK DRIYOREJO`,
-                        `=============================================`,
-                        `Nama Checker : ${rec.name} (NIK: ${rec.nik})`,
-                        `Toko Tujuan  : ${rec.storeCode} - ${rec.storeName}`,
-                        `Tanggal      : ${formatDateFull(rec.checkInTimestamp)}`,
-                        `Jam Check-In : ${formatTimeHHMM(rec.checkInTimestamp)}`,
-                        `Jam Selesai  : ${formatTimeHHMM(rec.checkOutTimestamp)} (Durasi: ${dur})`,
-                        `Jarak Radius : ${rec.distanceMeters} meter (${rec.isWithinRadius ? 'Dalam Radius' : 'Luar Radius'})`,
-                        rec.endedBySupervisor ? `Dihentikan Oleh: ${rec.endedBySupervisor}` : null,
-                        rec.endReason ? `Keterangan   : ${rec.endReason}` : null,
-                        `Rincian Armada:`,
-                        truckLines || '  - Belum ada input armada',
-                        `=============================================`,
-                        `Dikirim otomatis melalui Sistem ABSENSI CHECKER V1.0`
-                    ].filter(Boolean).join('\n');
+        function switchCameraFacingMode() {
+            currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
+            startCameraStream();
+        }
 
-                    const subjectStr = `[ABSENSI CHECKER] ${eventLabel} - ${rec.name} (${rec.storeCode})`;
+        function stopCameraStreamOnly() {
+            if (activeCameraStream) {
+                activeCameraStream.getTracks().forEach(track => track.stop());
+                activeCameraStream = null;
+            }
+        }
 
-                    const photoEntries = [];
-                    if (rec.checkInSelfie) {
+        function closeLiveCamera() {
+            stopCameraStreamOnly();
+            document.getElementById('cameraModal').classList.add('hidden');
+        }
+
+        function captureCameraPhoto() {
+            const video = document.getElementById('cameraVideoElement');
+            const canvas = document.getElementById('cameraCanvasElement');
+            if (!video || !video.videoWidth) {
+                showToast('Kamera belum siap, tunggu sebentar...', 'info');
+                return;
+            }
+
+            // Optimasi resolusi & kompresi agar 10-15 mobil (20-30 foto) tetap aman di batas 1MB Firestore
+            const activeRecCheck = currentUser ? records.find(r => r.nik === currentUser.nik && r.status === 'active') : null;
+            const truckCount = activeRecCheck?.trucks?.length || 1;
+            const maxW = truckCount >= 8 ? 420 : 480;
+            const jpgQuality = truckCount >= 8 ? 0.48 : 0.56;
+
+            const scale = Math.min(1, maxW / video.videoWidth);
+            canvas.width = Math.round(video.videoWidth * scale);
+            canvas.height = Math.round(video.videoHeight * scale);
+
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            // Watermark 4 baris bertingkat ke bawah agar NIK, Nama, Waktu, dan GPS terbaca penuh
+            const nowObj = new Date();
+            const dateStr = nowObj.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+            const timeStr = nowObj.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(/\./g, ':') + ' WIB';
+            const nikStr = currentUser?.nik || '-';
+            const nameStr = currentUser?.name || 'CHECKER';
+            const gpsStr = currentCheckerCoords
+                ? `${currentCheckerCoords.lat.toFixed(6)}, ${currentCheckerCoords.lng.toFixed(6)}`
+                : 'GPS Aktif';
+
+            const line1 = 'ABSENSI CHECKER V1.0 • PT. WINGS SURYA DRIYOREJO';
+            const line2 = `NIK: ${nikStr} • ${nameStr}`;
+            const line3 = `Waktu: ${dateStr}, ${timeStr}`;
+            const line4 = `GPS  : ${gpsStr}`;
+
+            const padX = Math.max(8, Math.round(canvas.width * 0.022));
+            const fontSmall = Math.max(8, Math.round(canvas.width * 0.024));
+            const lineHeight = fontSmall + 4;
+            const boxHeight = (lineHeight * 4) + 12;
+            const boxTop = canvas.height - boxHeight;
+
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+            ctx.fillRect(0, boxTop, canvas.width, boxHeight);
+
+            ctx.fillStyle = '#34d399';
+            ctx.font = `bold ${fontSmall}px sans-serif`;
+            ctx.fillText(line1, padX, boxTop + lineHeight);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${fontSmall}px sans-serif`;
+            ctx.fillText(line2, padX, boxTop + (lineHeight * 2), canvas.width - (padX * 2));
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = `600 ${fontSmall}px sans-serif`;
+            ctx.fillText(line3, padX, boxTop + (lineHeight * 3));
+
+            ctx.fillStyle = '#fcd34d';
+            ctx.font = `bold ${fontSmall}px monospace`;
+            ctx.fillText(line4, padX, boxTop + (lineHeight * 4));
+
+            const dataUrl = canvas.toDataURL('image/jpeg', jpgQuality);
+            lastPhotoCaptureTimestamp = Date.now();
+
+            if (cameraCaptureContext === 'checkin_selfie') {
+                checkInSelfieDataUrl = dataUrl;
+                document.getElementById('checkInSelfiePreviewBox').innerHTML = `<img src="${dataUrl}" class="w-full h-full object-cover">`;
+            } else if (cameraCaptureContext === 'checkout_selfie') {
+                checkOutSelfieDataUrl = dataUrl;
+                document.getElementById('checkOutSelfiePreviewBox').innerHTML = `<img src="${dataUrl}" class="w-full h-full object-cover">`;
+            } else if (cameraCaptureContext === 'truck_start' || cameraCaptureContext === 'truck_stop') {
+                const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
+                if (activeRec) {
+                    const trk = activeRec.trucks.find(t => t.id === cameraTargetTruckId);
+                    if (trk) {
+                        if (cameraCaptureContext === 'truck_start') {
+                            trk.startPhoto = dataUrl;
+                        } else {
+                            if (!trk.startTime) {
+                                showToast('Klik START BONGKAR terlebih dahulu!', 'error');
+                                closeLiveCamera();
+                                return;
+                            }
+                            trk.stopPhoto = dataUrl;
+                        }
+                        cacheRecordPhotos(activeRec);
+                        saveRecords(activeRec);
+                        renderTruckRows(activeRec);
+                    }
+                }
+            }
+
+            closeLiveCamera();
+            showToast('Foto berhasil diambil!', 'success');
+        }
+
+        // =====================================================================
+        // 8. PENGIRIMAN EMAIL OTOMATIS KE dickyrosidi09@gmail.com (SEMUA FOTO)
+        // =====================================================================
+        function dataURLtoFile(dataUrl, filename) {
+            const arr = dataUrl.split(',');
+            const mimeMatch = arr[0].match(/:(.*?);/);
+            const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+            const bstr = atob(arr[1]);
+            let n = bstr.length;
+            const u8arr = new Uint8Array(n);
+            while (n--) {
+                u8arr[n] = bstr.charCodeAt(n);
+            }
+            return new File([u8arr], filename, { type: mime });
+        }
+
+        async function sendAutomatedEmailReport(rec, eventLabel) {
+            try {
+                const dur = rec.checkOutTimestamp ? formatElapsedHMS(rec.checkOutTimestamp - rec.checkInTimestamp) : '-';
+                const truckLines = (rec.trucks || []).map((t, i) => {
+                    const plat = t.plateNumber || 'Belum diisi';
+                    const sj = t.invoiceNumber ? ` [${t.invoiceNumber}]` : '';
+                    return `  - Mobil #${i + 1}: ${plat}${sj} | Start: ${formatTimeHHMM(t.startTime)} | Stop: ${formatTimeHHMM(t.stopTime)} | ${t.itemCondition || '-'}`;
+                }).join('\n');
+
+                const reportText = [
+                    `LAPORAN ${eventLabel} CHECKER EKSTERNAL`,
+                    `PT. WINGS SURYA - DISTRIK DRIYOREJO`,
+                    `=============================================`,
+                    `Nama Checker : ${rec.name} (NIK: ${rec.nik})`,
+                    `Toko Tujuan  : ${rec.storeCode} - ${rec.storeName}`,
+                    `Tanggal      : ${formatDateFull(rec.checkInTimestamp)}`,
+                    `Jam Check-In : ${formatTimeHHMM(rec.checkInTimestamp)}`,
+                    `Jam Selesai  : ${formatTimeHHMM(rec.checkOutTimestamp)} (Durasi: ${dur})`,
+                    `Jarak Radius : ${rec.distanceMeters} meter (${rec.isWithinRadius ? 'Dalam Radius' : 'Luar Radius'})`,
+                    rec.endedBySupervisor ? `Dihentikan Oleh: ${rec.endedBySupervisor}` : null,
+                    rec.endReason ? `Keterangan   : ${rec.endReason}` : null,
+                    `Rincian Armada:`,
+                    truckLines || '  - Belum ada input armada',
+                    `=============================================`,
+                    `Dikirim otomatis melalui Sistem ABSENSI CHECKER V1.0`
+                ].filter(Boolean).join('\n');
+
+                const subject = `[ABSENSI CHECKER] ${eventLabel} - ${rec.name} (${rec.storeCode})`;
+
+                const photoEntries = [];
+                if (rec.checkInSelfie) {
+                    photoEntries.push({
+                        fieldName: `1_Selfie_CheckIn_${rec.nik}`,
+                        fileName: `1_Selfie_CheckIn_${rec.nik}.jpg`,
+                        dataUrl: rec.checkInSelfie
+                    });
+                }
+                (rec.trucks || []).forEach((t, idx) => {
+                    const safePlate = (t.plateNumber || `Mobil${idx + 1}`).replace(/[^a-zA-Z0-9]/g, '_');
+                    if (t.startPhoto) {
                         photoEntries.push({
-                            fieldName: `1_Selfie_CheckIn_${rec.nik}`,
-                            fileName: `1_Selfie_CheckIn_${rec.nik}.jpg`,
-                            dataUrl: rec.checkInSelfie
+                            fieldName: `2_Start_Mobil_${idx + 1}_${safePlate}`,
+                            fileName: `2_Start_Mobil_${idx + 1}_${safePlate}.jpg`,
+                            dataUrl: t.startPhoto
                         });
                     }
-                    (rec.trucks || []).forEach((t, idx) => {
-                        const safePlate = (t.plateNumber || `Mobil${idx + 1}`).replace(/[^a-zA-Z0-9]/g, '_');
-                        if (t.startPhoto) {
-                            photoEntries.push({
-                                fieldName: `2_Start_Mobil_${idx + 1}_${safePlate}`,
-                                fileName: `2_Start_Mobil_${idx + 1}_${safePlate}.jpg`,
-                                dataUrl: t.startPhoto
-                            });
-                        }
-                        if (t.stopPhoto) {
-                            photoEntries.push({
-                                fieldName: `3_Stop_Mobil_${idx + 1}_${safePlate}`,
-                                fileName: `3_Stop_Mobil_${idx + 1}_${safePlate}.jpg`,
-                                dataUrl: t.stopPhoto
-                            });
-                        }
-                    });
-                    if (rec.checkOutSelfie) {
+                    if (t.stopPhoto) {
                         photoEntries.push({
-                            fieldName: `4_Selfie_CheckOut_${rec.nik}`,
-                            fileName: `4_Selfie_CheckOut_${rec.nik}.jpg`,
-                            dataUrl: rec.checkOutSelfie
+                            fieldName: `3_Stop_Mobil_${idx + 1}_${safePlate}`,
+                            fileName: `3_Stop_Mobil_${idx + 1}_${safePlate}.jpg`,
+                            dataUrl: t.stopPhoto
                         });
                     }
-
-                    // 1. Kirim via fetch FormData ke endpoint FormSubmit (menunggu sampai upload selesai)
-                    const formData = new FormData();
-                    formData.append('_subject', subjectStr);
-                    formData.append('_captcha', 'false');
-                    formData.append('_template', 'table');
-                    formData.append('Laporan', reportText);
-                    formData.append('Lampiran_Foto', `${photoEntries.length} file foto bukti terlampir`);
-
-                    photoEntries.forEach(item => {
-                        const fileObj = dataURLtoFile(item.dataUrl, item.fileName);
-                        formData.append(item.fieldName, fileObj, item.fileName);
+                });
+                if (rec.checkOutSelfie) {
+                    photoEntries.push({
+                        fieldName: `4_Selfie_CheckOut_${rec.nik}`,
+                        fileName: `4_Selfie_CheckOut_${rec.nik}.jpg`,
+                        dataUrl: rec.checkOutSelfie
                     });
+                }
 
-                    let settled = false;
-                    const finishOnce = () => {
-                        if (!settled) {
-                            settled = true;
-                            resolve();
-                        }
-                    };
+                // Kirim via FormData fetch() langsung ke FormSubmit AJAX endpoint agar mobile Chrome tidak memblokir unggahan foto
+                const formData = new FormData();
+                formData.append('_subject', subject);
+                formData.append('_captcha', 'false');
+                formData.append('_template', 'table');
+                formData.append('Laporan', reportText);
+                formData.append('Lampiran_Foto', `${photoEntries.length} file foto bukti terlampir`);
 
-                    // Batas tunggu maksimal 12 detik jika jaringan lambat
-                    const safetyTimer = setTimeout(finishOnce, 12000);
+                photoEntries.forEach(item => {
+                    const fileObj = dataURLtoFile(item.dataUrl, item.fileName);
+                    formData.append(item.fieldName, fileObj, item.fileName);
+                });
 
-                    fetch('https://formsubmit.co/dickyrosidi09@gmail.com', {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 14000);
+
+                try {
+                    const resp = await fetch('https://formsubmit.co/ajax/dickyrosidi09@gmail.com', {
                         method: 'POST',
                         body: formData,
-                        mode: 'no-cors'
-                    })
-                    .then(() => {
-                        clearTimeout(safetyTimer);
-                        setTimeout(finishOnce, 800);
-                    })
-                    .catch(() => {
-                        // Fallback ke hidden form iframe bila fetch gagal
-                        try {
-                            document.getElementById('emailSubjectInput').value = subjectStr;
-                            document.getElementById('emailBodyInput').value = reportText;
-                            const fileContainer = document.getElementById('emailFileInputsContainer');
-                            fileContainer.innerHTML = '';
-                            photoEntries.forEach(item => {
-                                const fileObj = dataURLtoFile(item.dataUrl, item.fileName);
-                                const dt = new DataTransfer();
-                                dt.items.add(fileObj);
-                                const inp = document.createElement('input');
-                                inp.type = 'file';
-                                inp.name = item.fieldName;
-                                inp.files = dt.files;
-                                fileContainer.appendChild(inp);
-                            });
-                            document.getElementById('emailPhotoCountInput').value = `${photoEntries.length} file foto bukti terlampir`;
-                            document.getElementById('autoEmailForm').submit();
-                        } catch (e2) {}
-                        clearTimeout(safetyTimer);
-                        setTimeout(finishOnce, 2500);
+                        headers: { 'Accept': 'application/json' },
+                        signal: controller.signal
                     });
-                } catch (err) {
-                    console.warn('Auto email submit error:', err);
-                    resolve();
+                    clearTimeout(timeoutId);
+                    if (resp.ok) return;
+                } catch (fetchErr) {
+                    clearTimeout(timeoutId);
+                    console.warn('FormSubmit fetch fallback to iframe:', fetchErr);
                 }
-            });
+
+                // Fallback form submit ke iframe apabila fetch terkena pembatasan jaringan
+                document.getElementById('emailSubjectInput').value = subject;
+                document.getElementById('emailBodyInput').value = reportText;
+                const fileContainer = document.getElementById('emailFileInputsContainer');
+                fileContainer.innerHTML = '';
+
+                photoEntries.forEach(item => {
+                    const fileObj = dataURLtoFile(item.dataUrl, item.fileName);
+                    const dt = new DataTransfer();
+                    dt.items.add(fileObj);
+                    const inp = document.createElement('input');
+                    inp.type = 'file';
+                    inp.name = item.fieldName;
+                    inp.files = dt.files;
+                    fileContainer.appendChild(inp);
+                });
+
+                document.getElementById('emailPhotoCountInput').value = `${photoEntries.length} file foto bukti terlampir`;
+                document.getElementById('autoEmailForm').submit();
+                await new Promise(r => setTimeout(r, 3500));
+            } catch (err) {
+                console.warn('Auto email submit error:', err);
+            }
         }
 
         // =====================================================================
@@ -2284,26 +2586,30 @@
                 }
             });
 
-            // 2. Render marker GPS Checker aktif
+            // 2. Render marker GPS Checker aktif (mengikuti liveLat/liveLng terbaru)
             Object.values(kabagCheckerMarkers).forEach(m => kabagMapInstance.removeLayer(m));
             kabagCheckerMarkers = {};
 
             activeRecords.forEach(rec => {
-                if (!rec.checkInLat || !rec.checkInLng) return;
+                const cLat = rec.liveLat != null ? rec.liveLat : rec.checkInLat;
+                const cLng = rec.liveLng != null ? rec.liveLng : rec.checkInLng;
+                if (!cLat || !cLng) return;
                 const badgeColor = rec.isWithinRadius ? '#10b981' : '#f59e0b';
+                const lastUpdateStr = rec.liveUpdatedAt ? formatTimeHHMM(rec.liveUpdatedAt) : formatTimeHHMM(rec.checkInTimestamp);
                 const checkerIcon = L.divIcon({
                     className: '',
                     html: `<div style="background:${badgeColor};color:#fff;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:800;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.35);white-space:nowrap;">👷 ${rec.name.split(' ')[0]}</div>`,
                     iconSize: [80, 24],
                     iconAnchor: [40, 28]
                 });
-                const cMarker = L.marker([rec.checkInLat, rec.checkInLng], { icon: checkerIcon })
+                const cMarker = L.marker([cLat, cLng], { icon: checkerIcon })
                     .addTo(kabagMapInstance)
                     .bindPopup(`
                         <div style="font-family:Inter,sans-serif;font-size:11px;">
                             <strong>👷 ${rec.name} (${rec.nik})</strong><br>
                             Toko: ${rec.storeCode} - ${rec.storeName}<br>
-                            Radius: <strong>${rec.distanceMeters}m</strong> (${rec.isWithinRadius ? 'Valid' : 'Luar Radius'})
+                            Radius: <strong>${rec.distanceMeters}m</strong> (${rec.isWithinRadius ? 'Valid' : 'Luar Radius'})<br>
+                            Update GPS: <strong>${lastUpdateStr}</strong>
                         </div>
                     `);
                 kabagCheckerMarkers[rec.id] = cMarker;
@@ -2320,404 +2626,6 @@
             }
         }
 
-        // =====================================================================
-        // 8. KAMERA LIVE (SELFIE CHECK-IN, START/STOP MOBIL, SELFIE CHECK-OUT)
-        // =====================================================================
-        async function openLiveCamera(context, truckId = null) {
-            cameraCaptureContext = context;
-            cameraTargetTruckId = truckId;
-            currentFacingMode = (context === 'checkin_selfie' || context === 'checkout_selfie') ? 'user' : 'environment';
-
-            const titles = {
-                checkin_selfie: 'Kamera Selfie Check-In di Toko',
-                truck_start: 'Kamera Foto Fisik Mobil (Start Bongkar)',
-                truck_stop: 'Kamera Foto Bukti Selesai (Stop Bongkar)',
-                checkout_selfie: 'Kamera Selfie Check-Out Pulang'
-            };
-            const titleEl = document.getElementById('cameraModalTitle');
-            if (titleEl) titleEl.textContent = titles[context] || 'Kamera Live';
-
-            const fallbackInput = document.getElementById('cameraFallbackFileInput');
-            if (fallbackInput) {
-                fallbackInput.setAttribute('capture', currentFacingMode === 'user' ? 'user' : 'environment');
-            }
-
-            document.getElementById('cameraModal').classList.remove('hidden');
-            await startCameraStream();
-        }
-
-        async function startCameraStream() {
-            const videoEl = document.getElementById('cameraVideoElement');
-            const fallbackBox = document.getElementById('cameraFallbackBox');
-            const captureBtn = document.getElementById('btnCaptureCameraPhoto');
-
-            if (activeCameraStream) {
-                activeCameraStream.getTracks().forEach(t => t.stop());
-                activeCameraStream = null;
-            }
-
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                if (videoEl) videoEl.classList.add('hidden');
-                if (fallbackBox) fallbackBox.classList.remove('hidden');
-                if (captureBtn) captureBtn.classList.add('hidden');
-                return;
-            }
-
-            try {
-                activeCameraStream = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: currentFacingMode },
-                    audio: false
-                });
-                if (videoEl) {
-                    videoEl.srcObject = activeCameraStream;
-                    videoEl.classList.remove('hidden');
-                    await videoEl.play();
-                }
-                if (fallbackBox) fallbackBox.classList.add('hidden');
-                if (captureBtn) captureBtn.classList.remove('hidden');
-            } catch (err) {
-                console.warn('getUserMedia fallback:', err);
-                if (videoEl) videoEl.classList.add('hidden');
-                if (fallbackBox) fallbackBox.classList.remove('hidden');
-                if (captureBtn) captureBtn.classList.add('hidden');
-            }
-        }
-
-        async function switchCameraFacingMode() {
-            currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
-            await startCameraStream();
-        }
-
-        function closeLiveCamera() {
-            if (activeCameraStream) {
-                activeCameraStream.getTracks().forEach(t => t.stop());
-                activeCameraStream = null;
-            }
-            const modal = document.getElementById('cameraModal');
-            if (modal) modal.classList.add('hidden');
-        }
-
-        function drawWatermarkOnCanvas(canvas, sourceEl, width, height) {
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(sourceEl, 0, 0, width, height);
-
-            const fontSize = Math.max(11, Math.round(width * 0.026));
-            const lineHeight = fontSize + 5;
-            const padX = 12;
-            const padY = 10;
-            const barH = (lineHeight * 4) + (padY * 2) - 4;
-
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
-            ctx.fillRect(0, height - barH, width, barH);
-
-            const nowStr = new Date().toLocaleString('id-ID', {
-                day: '2-digit', month: 'short', year: 'numeric',
-                hour: '2-digit', minute: '2-digit', second: '2-digit'
-            });
-            const gpsStr = currentCheckerCoords
-                ? `${currentCheckerCoords.lat.toFixed(6)}, ${currentCheckerCoords.lng.toFixed(6)}`
-                : 'GPS Aktif';
-
-            const maxTextWidth = width - (padX * 2);
-            let curY = height - barH + padY + fontSize - 2;
-
-            // Baris 1: Header Aplikasi & Perusahaan
-            ctx.fillStyle = '#34d399';
-            ctx.font = `bold ${fontSize}px sans-serif`;
-            ctx.fillText('ABSENSI CHECKER V1.0 • PT. WINGS SURYA DRIYOREJO', padX, curY, maxTextWidth);
-
-            // Baris 2: NIK & Nama Lengkap Checker
-            curY += lineHeight;
-            ctx.fillStyle = '#ffffff';
-            ctx.font = `bold ${fontSize}px sans-serif`;
-            ctx.fillText(`NIK: ${currentUser?.nik || '-'} • ${currentUser?.name || '-'}`, padX, curY, maxTextWidth);
-
-            // Baris 3: Hari/Tanggal & Jam WIB
-            curY += lineHeight;
-            ctx.fillStyle = '#e2e8f0';
-            ctx.font = `${Math.max(10, fontSize - 1)}px monospace`;
-            ctx.fillText(`Waktu: ${nowStr} WIB`, padX, curY, maxTextWidth);
-
-            // Baris 4: Titik Koordinat GPS
-            curY += lineHeight;
-            ctx.fillStyle = '#fde047';
-            ctx.font = `bold ${Math.max(10, fontSize - 1)}px monospace`;
-            ctx.fillText(`GPS  : ${gpsStr}`, padX, curY, maxTextWidth);
-
-            // Kompresi optimal (~32-40 KB per foto) agar 10-15 mobil (30+ foto) tetap muat dalam batas 1MB Firestore
-            return canvas.toDataURL('image/jpeg', 0.55);
-        }
-
-        function recompressDataUrl(dataUrl, maxW = 360, quality = 0.45) {
-            return new Promise((resolve) => {
-                if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image')) {
-                    resolve(dataUrl);
-                    return;
-                }
-                const img = new Image();
-                img.onload = function() {
-                    const scale = Math.min(1, maxW / img.width);
-                    const c = document.createElement('canvas');
-                    c.width = Math.round(img.width * scale);
-                    c.height = Math.round(img.height * scale);
-                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-                    resolve(c.toDataURL('image/jpeg', quality));
-                };
-                img.onerror = () => resolve(dataUrl);
-                img.src = dataUrl;
-            });
-        }
-
-        window.compactRecordPhotosForCloud = async function(rec) {
-            const copy = JSON.parse(JSON.stringify(rec));
-            if (copy.checkInSelfie) copy.checkInSelfie = await recompressDataUrl(copy.checkInSelfie, 340, 0.42);
-            if (copy.checkOutSelfie) copy.checkOutSelfie = await recompressDataUrl(copy.checkOutSelfie, 340, 0.42);
-            if (Array.isArray(copy.trucks)) {
-                for (let i = 0; i < copy.trucks.length; i++) {
-                    if (copy.trucks[i].startPhoto) {
-                        copy.trucks[i].startPhoto = await recompressDataUrl(copy.trucks[i].startPhoto, 340, 0.42);
-                    }
-                    if (copy.trucks[i].stopPhoto) {
-                        copy.trucks[i].stopPhoto = await recompressDataUrl(copy.trucks[i].stopPhoto, 340, 0.42);
-                    }
-                }
-            }
-            return copy;
-        };
-
-        function captureCameraPhoto() {
-            const videoEl = document.getElementById('cameraVideoElement');
-            const canvas = document.getElementById('cameraCanvasElement');
-            if (!videoEl || !videoEl.videoWidth) {
-                showToast('Kamera belum siap, tunggu sebentar lalu coba lagi.', 'error');
-                return;
-            }
-
-            const maxW = 480;
-            const scale = Math.min(1, maxW / videoEl.videoWidth);
-            const w = Math.round(videoEl.videoWidth * scale);
-            const h = Math.round(videoEl.videoHeight * scale);
-
-            const dataUrl = drawWatermarkOnCanvas(canvas, videoEl, w, h);
-            applyCapturedCameraPhoto(dataUrl);
-            closeLiveCamera();
-        }
-
-        function handleCameraFallbackFile(event) {
-            const file = event.target.files?.[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(ev) {
-                const img = new Image();
-                img.onload = function() {
-                    const canvas = document.getElementById('cameraCanvasElement');
-                    const maxW = 480;
-                    const scale = Math.min(1, maxW / img.width);
-                    const w = Math.round(img.width * scale);
-                    const h = Math.round(img.height * scale);
-                    const dataUrl = drawWatermarkOnCanvas(canvas, img, w, h);
-                    applyCapturedCameraPhoto(dataUrl);
-                    closeLiveCamera();
-                };
-                img.src = ev.target.result;
-            };
-            reader.readAsDataURL(file);
-        }
-
-        function applyCapturedCameraPhoto(dataUrl) {
-            if (!cameraCaptureContext) return;
-            lastPhotoCaptureTimestamp = Date.now();
-            const savedScrollY = window.scrollY;
-
-            if (cameraCaptureContext === 'checkin_selfie') {
-                checkInSelfieDataUrl = dataUrl;
-                const box = document.getElementById('checkInSelfiePreviewBox');
-                if (box) {
-                    box.innerHTML = `<img src="${dataUrl}" onclick="openPhotoLightbox('${dataUrl}', 'Foto Selfie Check-In')" class="w-full h-full object-cover cursor-zoom-in">`;
-                }
-                showToast('Foto selfie Check-In berhasil diambil!', 'success');
-            } else if (cameraCaptureContext === 'truck_start' && cameraTargetTruckId) {
-                const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
-                const trk = activeRec?.trucks?.find(t => t.id === cameraTargetTruckId);
-                if (trk) {
-                    trk.startPhoto = dataUrl;
-                    localPhotoCache[`${activeRec.id}_${trk.id}_start`] = dataUrl;
-                    saveRecords(activeRec);
-                    renderTruckRows(activeRec);
-                    window.scrollTo(0, savedScrollY);
-                    showToast(`Foto Start Mobil ${trk.plateNumber} tersimpan!`, 'success');
-                }
-            } else if (cameraCaptureContext === 'truck_stop' && cameraTargetTruckId) {
-                const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
-                const trk = activeRec?.trucks?.find(t => t.id === cameraTargetTruckId);
-                if (trk) {
-                    trk.stopPhoto = dataUrl;
-                    localPhotoCache[`${activeRec.id}_${trk.id}_stop`] = dataUrl;
-                    saveRecords(activeRec);
-                    renderTruckRows(activeRec);
-                    window.scrollTo(0, savedScrollY);
-                    showToast(`Foto Stop Mobil ${trk.plateNumber} tersimpan!`, 'success');
-                }
-            } else if (cameraCaptureContext === 'checkout_selfie') {
-                checkOutSelfieDataUrl = dataUrl;
-                const box = document.getElementById('checkOutSelfiePreviewBox');
-                if (box) {
-                    box.innerHTML = `<img src="${dataUrl}" onclick="openPhotoLightbox('${dataUrl}', 'Foto Selfie Check-Out')" class="w-full h-full object-cover cursor-zoom-in">`;
-                }
-                showToast('Foto selfie Check-Out berhasil diambil!', 'success');
-            }
-        }
-
-        function dataURLtoFile(dataUrl, filename) {
-            const arr = dataUrl.split(',');
-            const mimeMatch = arr[0].match(/:(.*?);/);
-            const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-            const bstr = atob(arr[1]);
-            let n = bstr.length;
-            const u8arr = new Uint8Array(n);
-            while (n--) {
-                u8arr[n] = bstr.charCodeAt(n);
-            }
-            return new File([u8arr], filename, { type: mime });
-        }
-
-        // =====================================================================
-        // 9. DASHBOARD PEMANTAUAN LIVE & PETA KABAG
-        // =====================================================================
-        function enterSupervisorApp(isRestore = false) {
-            document.getElementById('loginView').classList.add('hidden');
-            document.getElementById('topNavbar').classList.remove('hidden');
-            document.getElementById('navRoleBadge').textContent = currentUser.roleLabel || 'KABAG';
-            document.getElementById('navRoleBadge').className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-100 text-blue-800 uppercase';
-            document.getElementById('navUserSubtitle').textContent = `${currentUser.nik} • ${currentUser.name} (${currentUser.roleLabel})`;
-
-            if (isRestore && currentUser.viewStep === 'dashboard') {
-                startSupervisorWorkMenu();
-            } else {
-                currentUser.viewStep = 'welcome';
-                saveSessionState();
-                document.getElementById('welcomeSupervisorName').textContent = currentUser.name;
-                document.getElementById('supervisorWelcomeView').classList.remove('hidden');
-            }
-        }
-
-        function startSupervisorWorkMenu() {
-            currentUser.viewStep = 'dashboard';
-            saveSessionState();
-            document.getElementById('supervisorWelcomeView').classList.add('hidden');
-            document.getElementById('supervisorDashboardView').classList.remove('hidden');
-
-            const jumpSel = document.getElementById('mapStoreJumpSelect');
-            if (jumpSel && jumpSel.options.length <= 1) {
-                jumpSel.innerHTML = `<option value="">🔍 Cari / Fokus ke Toko (${STORES.length})...</option>` +
-                    STORES.map(st => `<option value="${st.id}">${st.code} - ${st.name}</option>`).join('');
-            }
-
-            initKabagMap();
-            renderSupervisorUI();
-        }
-
-        function initKabagMap() {
-            const mapEl = document.getElementById('kabagMap');
-            if (!mapEl || typeof L === 'undefined') return;
-            if (!kabagMapInstance) {
-                kabagMapInstance = L.map('kabagMap').setView([-7.34, 112.70], 11);
-                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-                    attribution: '&copy; Esri & OpenStreetMap',
-                    maxZoom: 19
-                }).addTo(kabagMapInstance);
-            }
-            setTimeout(() => {
-                if (kabagMapInstance) kabagMapInstance.invalidateSize();
-            }, 150);
-        }
-
-        function renderKabagMapMarkers() {
-            if (!kabagMapInstance || typeof L === 'undefined') return;
-
-            Object.values(kabagStoreMarkers).forEach(m => {
-                if (m.marker) kabagMapInstance.removeLayer(m.marker);
-                if (m.circle) kabagMapInstance.removeLayer(m.circle);
-            });
-            kabagStoreMarkers = {};
-
-            Object.values(kabagCheckerMarkers).forEach(m => kabagMapInstance.removeLayer(m));
-            kabagCheckerMarkers = {};
-
-            const activeRecords = records.filter(r => r.status === 'active');
-
-            STORES.forEach(st => {
-                const activeHere = activeRecords.filter(r => r.storeId === st.id || (r.storeCode === st.code && r.storeName === st.name));
-                const hasActive = activeHere.length > 0;
-
-                const circle = L.circle([st.lat, st.lng], {
-                    color: hasActive ? '#059669' : '#64748b',
-                    fillColor: hasActive ? '#10b981' : '#94a3b8',
-                    fillOpacity: hasActive ? 0.18 : 0.08,
-                    weight: hasActive ? 2 : 1,
-                    radius: VALID_RADIUS_METERS
-                }).addTo(kabagMapInstance);
-
-                const icon = L.divIcon({
-                    className: 'kabag-store-pin',
-                    html: `<div style="background:${hasActive ? '#059669' : '#1e3a8a'};color:#fff;border:2px solid #fff;border-radius:9999px;padding:3px 8px;font-size:10px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.3);white-space:nowrap;display:inline-flex;align-items:center;gap:3px;">🏪 ${st.code}${hasActive ? ` (${activeHere.length})` : ''}</div>`,
-                    iconSize: [78, 24],
-                    iconAnchor: [39, 12]
-                });
-
-                const activeInfoHtml = hasActive
-                    ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0;">
-                        <div style="font-weight:800;color:#059669;">👷 Checker Aktif (${activeHere.length}):</div>
-                        ${activeHere.map(c => `<div>• <strong>${c.name}</strong> (${c.nik}) - ${c.distanceMeters}m</div>`).join('')}
-                       </div>`
-                    : `<div style="margin-top:4px;color:#64748b;">Belum ada checker aktif di toko ini</div>`;
-
-                const marker = L.marker([st.lat, st.lng], { icon }).addTo(kabagMapInstance).bindPopup(`
-                    <div class="text-xs" style="min-width:190px;">
-                        <div style="font-weight:800;color:#0f172a;">${st.code} - ${st.name}</div>
-                        <div style="font-family:monospace;font-size:10px;color:#475569;margin-top:2px;">GPS: ${st.lat.toFixed(6)}, ${st.lng.toFixed(6)}</div>
-                        <div style="font-size:10px;color:#2563eb;font-weight:700;">Radius Wajib: 100 meter</div>
-                        ${activeInfoHtml}
-                    </div>
-                `);
-
-                kabagStoreMarkers[st.id] = { marker, circle, store: st };
-            });
-
-            activeRecords.forEach(rec => {
-                if (rec.checkInLat == null || rec.checkInLng == null) return;
-                const isOk = !!rec.isWithinRadius;
-                const icon = L.divIcon({
-                    className: 'kabag-checker-pin',
-                    html: `<div style="background:${isOk ? '#16a34a' : '#d97706'};color:#fff;border:2px solid #fff;border-radius:9999px;padding:4px 8px;font-size:10px;font-weight:800;box-shadow:0 3px 8px rgba(0,0,0,0.35);white-space:nowrap;">👷 ${rec.name.split(' ')[0]}</div>`,
-                    iconSize: [80, 26],
-                    iconAnchor: [40, 26]
-                });
-
-                const marker = L.marker([rec.checkInLat, rec.checkInLng], { icon }).addTo(kabagMapInstance).bindPopup(`
-                    <div class="text-xs" style="min-width:185px;">
-                        <span style="display:inline-block;padding:1px 6px;border-radius:999px;background:${isOk ? '#dcfce7' : '#fef3c7'};color:${isOk ? '#166534' : '#92400e'};font-weight:800;font-size:10px;">
-                            ${isOk ? 'DALAM RADIUS 100M' : 'LUAR RADIUS (>100M)'}
-                        </span>
-                        <div style="font-weight:800;color:#0f172a;margin-top:3px;">${rec.name} (${rec.nik})</div>
-                        <div>Toko: <strong>${rec.storeCode} - ${rec.storeName}</strong></div>
-                        <div>Jarak: <strong>${rec.distanceMeters} meter</strong></div>
-                    </div>
-                `);
-                kabagCheckerMarkers[rec.id] = marker;
-            });
-        }
-
-        function focusStoreOnMap(storeId) {
-            if (!storeId || !kabagMapInstance) return;
-            const entry = kabagStoreMarkers[storeId];
-            if (!entry) return;
-            kabagMapInstance.setView([entry.store.lat, entry.store.lng], 16);
-            entry.marker.openPopup();
-        }
-
         function resetKabagMapBounds() {
             if (!kabagMapInstance) return;
             kabagMapInstance.setView([-7.34, 112.70], 11);
@@ -2726,6 +2634,20 @@
         }
 
         function renderSupervisorUI() {
+            // Pastikan jarak radius selalu terhitung akurat terhadap titik koordinat terbaru di STORES & posisi live terbaru
+            records.forEach(rec => {
+                const matchedStore = STORES.find(s => s.id === rec.storeId || (s.code === rec.storeCode && s.name === rec.storeName));
+                const liveLat = rec.liveLat != null ? rec.liveLat : rec.checkInLat;
+                const liveLng = rec.liveLng != null ? rec.liveLng : rec.checkInLng;
+                if (matchedStore && liveLat != null && liveLng != null) {
+                    const updatedDist = calculateDistanceMeters(liveLat, liveLng, matchedStore.lat, matchedStore.lng);
+                    rec.storeLat = matchedStore.lat;
+                    rec.storeLng = matchedStore.lng;
+                    rec.distanceMeters = updatedDist;
+                    rec.isWithinRadius = updatedDist <= VALID_RADIUS_METERS;
+                }
+            });
+
             const activeRecords = records.filter(r => r.status === 'active');
             const todayStr = new Date().toDateString();
             const completedToday = records.filter(r => r.status !== 'active' && new Date(r.checkInTimestamp).toDateString() === todayStr);
@@ -2824,7 +2746,7 @@
             document.getElementById('killSessionReasonInput').value = text;
         }
 
-        function confirmKillSessionWithReason(e) {
+        async function confirmKillSessionWithReason(e) {
             e.preventDefault();
             const reason = document.getElementById('killSessionReasonInput').value.trim();
             if (!reason) {
@@ -2840,10 +2762,11 @@
             rec.endReason = reason;
 
             saveRecords(rec);
-            sendAutomatedEmailReport(rec, 'KILL SESI OLEH KABAG');
             closeKillSessionModal();
             renderSupervisorUI();
-            showToast(`Sesi ${rec.name} dihentikan & laporan terkirim ke email!`, 'success');
+            showToast(`Sesi ${rec.name} dihentikan & sedang mengirim laporan ke email...`, 'info');
+            await sendAutomatedEmailReport(rec, 'KILL SESI OLEH KABAG');
+            showToast(`Laporan Kill Sesi ${rec.name} terkirim ke email!`, 'success');
         }
 
         // =====================================================================
@@ -2875,7 +2798,6 @@
             const body = document.getElementById('utilityModalBody');
             const isSup = currentUser?.role === 'supervisor';
 
-            // Filter riwayat: Checker melihat riwayat miliknya, KABAG melihat seluruh riwayat atau per checker
             const allCompletedList = records.filter(r => {
                 if (isSup) return r.status !== 'active';
                 return r.nik === currentUser.nik && r.status !== 'active';
@@ -3139,7 +3061,6 @@
             `;
 
             if (isSup) {
-                // Manajemen Pantau Password, Buka Blokir & Reset Password Checker
                 const checkerRows = Object.entries(CHECKER_MASTER).map(([nik, name]) => {
                     const isBlocked = !!securityState.checkerBlocked[nik];
                     const activePass = getCheckerPassword(nik);
@@ -3179,7 +3100,6 @@
                     `;
                 }).join('');
 
-                // Bantuan Reset Password Rekan KABAG Lainnya (tanpa menampilkan password)
                 const otherKabagRows = Object.entries(SUPERVISOR_MASTER)
                     .filter(([nik]) => nik !== currentUser.nik)
                     .map(([nik, info]) => `
@@ -3264,8 +3184,6 @@
             showToast(`Password KABAG NIK ${nik} berhasil direset ke 123456!`, 'success');
         }
 
-        // =====================================================================
-        // 11. STARTUP APLIKASI
         // =====================================================================
         // 11. STARTUP APLIKASI (PULIHKAN HALAMAN TERAKHIR SAAT REFRESH)
         // =====================================================================

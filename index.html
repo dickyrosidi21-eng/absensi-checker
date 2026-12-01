@@ -2997,7 +2997,11 @@
                 </div>
 
                 ${isSup && rec.status !== 'active' ? `
-                    <div class="pt-2 border-t border-slate-200 flex justify-end">
+                    <div class="pt-3 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+                        <button type="button" id="btnResendEmailHistory" onclick="resendHistoryReportEmail('${rec.id}')" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow-sm transition flex items-center gap-1.5">
+                            <span>📧</span>
+                            <span>Kirim Ulang Laporan & Foto ke Email</span>
+                        </button>
                         <button type="button" onclick="deleteHistoryRecord('${rec.id}', true)" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold">
                             🗑️ Hapus Data Riwayat Ini
                         </button>
@@ -3006,6 +3010,23 @@
             `;
 
             document.getElementById('historyDetailModal').classList.remove('hidden');
+        }
+
+        async function resendHistoryReportEmail(recId) {
+            const rec = records.find(r => r.id === recId);
+            if (!rec) return;
+            const btn = document.getElementById('btnResendEmailHistory');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span>⏳</span><span>Mengirim ke Email...</span>';
+            }
+            const label = rec.status === 'killed' ? 'KIRIM ULANG - KILL SESI OLEH KABAG' : 'KIRIM ULANG - CHECK-OUT SELESAI';
+            await sendAutomatedEmailReport(rec, label);
+            showToast(`Laporan & foto ${rec.name} berhasil dikirim ulang ke email!`, 'success');
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<span>📧</span><span>Kirim Ulang Laporan & Foto ke Email</span>';
+            }
         }
 
         function closeHistoryDetailModal() {

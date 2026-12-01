@@ -2434,20 +2434,18 @@
                 const fileContainer = document.getElementById('emailFileInputsContainer');
                 fileContainer.innerHTML = '';
 
-                const dt = new DataTransfer();
+                // Buat 1 elemen <input type="file" name="attachment"> terpisah untuk setiap foto
+                // agar server FormSubmit melampirkan semua file (tidak menimpa/mengambil yang terakhir saja)
                 photoEntries.forEach(item => {
                     const fileObj = dataURLtoFile(item.dataUrl, item.fileName);
+                    const dt = new DataTransfer();
                     dt.items.add(fileObj);
-                });
-
-                if (dt.files.length > 0) {
                     const inp = document.createElement('input');
                     inp.type = 'file';
                     inp.name = 'attachment';
-                    inp.multiple = true;
                     inp.files = dt.files;
                     fileContainer.appendChild(inp);
-                }
+                });
 
                 const iframe = document.getElementById('hiddenEmailTargetFrame');
                 await new Promise((resolve) => {

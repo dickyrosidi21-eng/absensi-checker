@@ -1007,9 +1007,20 @@
             const existingMap = new Map(records.map(r => [r.id, r]));
             const mergedList = cloudList.map(cloudRec => {
                 const localRec = existingMap.get(cloudRec.id);
-                if (!localRec) return cloudRec;
+                const merged = localRec ? { ...cloudRec } : { ...cloudRec };
 
-                const merged = { ...cloudRec };
+                // Hitung ulang jarak berdasarkan titik koordinat toko terbaru di master STORES
+                const matchedStore = STORES.find(s => s.id === merged.storeId || (s.code === merged.storeCode && s.name === merged.storeName));
+                if (matchedStore && merged.checkInLat != null && merged.checkInLng != null) {
+                    const updatedDist = calculateDistanceMeters(merged.checkInLat, merged.checkInLng, matchedStore.lat, matchedStore.lng);
+                    merged.storeLat = matchedStore.lat;
+                    merged.storeLng = matchedStore.lng;
+                    merged.distanceMeters = updatedDist;
+                    merged.isWithinRadius = updatedDist <= VALID_RADIUS_METERS;
+                }
+
+                if (!localRec) return merged;
+
                 if (!merged.checkInSelfie && (localRec.checkInSelfie || localPhotoCache[`${cloudRec.id}_checkin`])) {
                     merged.checkInSelfie = localRec.checkInSelfie || localPhotoCache[`${cloudRec.id}_checkin`];
                 }

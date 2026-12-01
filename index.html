@@ -871,7 +871,7 @@
             { id: "840071", code: "840071", name: "SHOPEE SBY", lat: -7.220995710301852, lng: 112.6572700984261 },
             { id: "1035271", code: "1035271", name: "ECART LAZADA", lat: -7.360750331478416, lng: 112.6855327351807 },
             { id: "1224170", code: "1224170", name: "TOKOPEDIA SIDOARJO – (GDP)", lat: -7.338929392556326, lng: 112.7577551847736 },
-            { id: "1372242", code: "1372242", name: "IGR SIDOARJO", lat: -7.440898742624757, lng: 112.68303926375592 },
+            { id: "1372242", code: "1372242", name: "IGR SIDOARJO", lat: -7.440717661502125, lng: 112.68238202605264 },
             { id: "807822", code: "807822", name: "HYPERMART DC PORONG", lat: -7.537082876591802, lng: 112.68367111496754 },
             { id: "760315", code: "760315", name: "LOTTE SURABAYA (6002) PEPELEGI", lat: -7.369250630685354, lng: 112.72681168115597 },
             { id: "757540", code: "757540", name: "LOTTE SURABAYA MASTRIP (6028)", lat: -7.343946839516295, lng: 112.69066722694278 },
@@ -2605,10 +2605,11 @@
                 const cMarker = L.marker([cLat, cLng], { icon: checkerIcon })
                     .addTo(kabagMapInstance)
                     .bindPopup(`
-                        <div style="font-family:Inter,sans-serif;font-size:11px;">
+                        <div style="font-family:Inter,sans-serif;font-size:11px;line-height:1.45;">
                             <strong>👷 ${rec.name} (${rec.nik})</strong><br>
                             Toko: ${rec.storeCode} - ${rec.storeName}<br>
                             Radius: <strong>${rec.distanceMeters}m</strong> (${rec.isWithinRadius ? 'Valid' : 'Luar Radius'})<br>
+                            GPS: <span style="font-family:'JetBrains Mono',monospace;font-weight:700;color:#0f172a;">${Number(cLat).toFixed(6)}, ${Number(cLng).toFixed(6)}</span><br>
                             Update GPS: <strong>${lastUpdateStr}</strong>
                         </div>
                     `);

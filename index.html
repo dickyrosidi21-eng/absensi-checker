@@ -852,7 +852,8 @@
 
         const SUPERVISOR_MASTER = {
             "4134": { name: "MAULANA DICKY ROSIDI", roleLabel: "KA ADMIN LOGISTIC" },
-            "4234": { name: "EKA CANDRA KURNIAWAN", roleLabel: "KA GUDANG" }
+            "4234": { name: "EKA CANDRA KURNIAWAN", roleLabel: "KA GUDANG" },
+            "4261": { name: "RENDIS", roleLabel: "KA PERSONALIA" }
         };
 
         const STORES = [
@@ -900,6 +901,7 @@
         };
 
         let utilityHistoryFilterNik = 'all';
+        let utilityHistoryFilterDate = 'all';
         let visibleCheckerPasswords = {};
         let pendingDeleteHistoryAction = null;
 
@@ -2694,15 +2696,15 @@
                         <div class="grid grid-cols-3 gap-2 p-3 rounded-xl bg-white border border-slate-200 text-xs">
                             <div>
                                 <p class="text-[10px] text-slate-400 font-bold">Check-In</p>
-                                <p class="font-extrabold text-slate-800">${formatTimeHHMM(rec.checkInTimestamp)}</p>
+                                <p class="font-bold text-slate-800 mt-0.5">${formatTimeHHMM(rec.checkInTimestamp)}</p>
                             </div>
                             <div>
                                 <p class="text-[10px] text-slate-400 font-bold">Durasi Live</p>
-                                <p data-live-timer-start="${rec.checkInTimestamp}" class="mono-font font-extrabold text-emerald-700">${formatElapsedHMS(Date.now() - rec.checkInTimestamp)}</p>
+                                <p data-live-timer-start="${rec.checkInTimestamp}" class="mono-font font-extrabold text-emerald-700 mt-0.5">${formatElapsedHMS(Date.now() - rec.checkInTimestamp)}</p>
                             </div>
                             <div>
-                                <p class="text-[10px] text-slate-400 font-bold">Progres Mobil</p>
-                                <p class="font-extrabold text-slate-800">${doneTrucks} / ${totalTrucks} Selesai</p>
+                                <p class="text-[10px] text-slate-400 font-bold">Armada Bongkar</p>
+                                <p class="font-bold text-slate-800 mt-0.5">${doneTrucks} / ${totalTrucks} Mobil</p>
                             </div>
                         </div>
                     </div>
@@ -2710,18 +2712,22 @@
             }).join('');
         }
 
-        // Kill Sesi KABAG dengan Alasan Wajib + Email Otomatis
         function openKillSessionModal(recId) {
             const rec = records.find(r => r.id === recId);
             if (!rec) return;
             pendingKillSessionId = recId;
-            document.getElementById('killSessionReasonInput').value = '';
             document.getElementById('killSessionTargetInfo').innerHTML = `
                 <p><strong>Checker:</strong> ${rec.name} (NIK: ${rec.nik})</p>
-                <p><strong>Toko:</strong> ${rec.storeCode} - ${rec.storeName}</p>
+                <p><strong>Toko Tujuan:</strong> ${rec.storeCode} - ${rec.storeName}</p>
                 <p><strong>Check-In:</strong> ${formatTimeHHMM(rec.checkInTimestamp)}</p>
             `;
+            document.getElementById('killSessionReasonInput').value = '';
             document.getElementById('killSessionModal').classList.remove('hidden');
+        }
+
+        function setKillReasonPreset(reasonText) {
+            const inp = document.getElementById('killSessionReasonInput');
+            if (inp) inp.value = reasonText;
         }
 
         function closeKillSessionModal() {
@@ -2729,35 +2735,33 @@
             document.getElementById('killSessionModal').classList.add('hidden');
         }
 
-        function setKillReasonPreset(text) {
-            document.getElementById('killSessionReasonInput').value = text;
-        }
-
         async function confirmKillSessionWithReason(e) {
             e.preventDefault();
-            const reason = document.getElementById('killSessionReasonInput').value.trim();
-            if (!reason) {
-                showToast('Alasan penghentian sesi wajib diisi!', 'error');
-                return;
-            }
+            if (!pendingKillSessionId) return;
             const rec = records.find(r => r.id === pendingKillSessionId);
             if (!rec) return;
 
+            const reason = document.getElementById('killSessionReasonInput').value.trim();
+            if (!reason) {
+                showToast('Wajib mengisi alasan/keterangan sebelum Kill Sesi!', 'error');
+                return;
+            }
+
+            const now = Date.now();
+            rec.checkOutTimestamp = now;
             rec.status = 'killed';
-            rec.checkOutTimestamp = Date.now();
-            rec.endedBySupervisor = `${currentUser.name} (NIK: ${currentUser.nik})`;
+            rec.endedBySupervisor = `${currentUser.name} (${currentUser.roleLabel})`;
             rec.endReason = reason;
 
-            saveRecords(rec);
             closeKillSessionModal();
+            saveRecords(rec);
             renderSupervisorUI();
-            showToast(`Sesi ${rec.name} dihentikan & sedang mengirim laporan ke email...`, 'info');
             await sendAutomatedEmailReport(rec, 'KILL SESI OLEH KABAG');
-            showToast(`Laporan Kill Sesi ${rec.name} terkirim ke email!`, 'success');
+            showToast(`Sesi ${rec.name} dihentikan & laporan terkirim ke email!`, 'success');
         }
 
         // =====================================================================
-        // 10. MENU UTILITY, RIWAYAT PER CHECKER & MANAJEMEN PASSWORD
+        // 10. MODAL UTILITY (RIWAYAT KERJA, FILTER TANGGAL & PASSWORD)
         // =====================================================================
         function openUtilityModal(defaultTab = 'history') {
             document.getElementById('utilityModal').classList.remove('hidden');
@@ -2777,8 +2781,27 @@
                 ? 'py-2.5 text-xs sm:text-sm font-extrabold border-b-2 border-emerald-600 text-emerald-700'
                 : 'py-2.5 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800';
 
-            if (isHist) renderUtilityHistoryTab();
-            else renderUtilityPasswordTab();
+            if (isHist) {
+                renderUtilityHistoryTab();
+            } else {
+                renderUtilityPasswordTab();
+            }
+        }
+
+        function getDateKeyYMD(ts) {
+            if (!ts) return '';
+            const d = new Date(ts);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function formatDateKeyLabel(ymd) {
+            if (!ymd || ymd === 'all') return 'Semua Tanggal';
+            const [y, m, d] = ymd.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            return dt.toLocaleDateString('id-ID', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
         }
 
         function renderUtilityHistoryTab() {
@@ -2800,24 +2823,57 @@
             }
 
             const activeFilter = isSup ? (utilityHistoryFilterNik || 'all') : 'all';
-            const list = activeFilter === 'all'
+            const activeDate = (utilityHistoryFilterDate && utilityHistoryFilterDate !== 'all')
+                ? utilityHistoryFilterDate
+                : 'all';
+
+            const dateFilteredList = activeDate === 'all'
                 ? allCompletedList
-                : allCompletedList.filter(r => r.nik === activeFilter);
+                : allCompletedList.filter(r => getDateKeyYMD(r.checkInTimestamp) === activeDate);
+
+            const list = activeFilter === 'all'
+                ? dateFilteredList
+                : dateFilteredList.filter(r => r.nik === activeFilter);
+
+            const deleteBtnScopeLabel = (() => {
+                const parts = [];
+                if (activeFilter !== 'all') parts.push(CHECKER_MASTER[activeFilter] || activeFilter);
+                if (activeDate !== 'all') parts.push(formatDateKeyLabel(activeDate));
+                return parts.length > 0 ? `(${parts.join(' • ')})` : '(Semua)';
+            })();
+
+            const dateFilterHtml = `
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+                    <span class="text-[11px] font-extrabold uppercase text-slate-700">📅 Filter Tanggal Riwayat:</span>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <button type="button" onclick="setUtilityHistoryDateFilter('all')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition ${activeDate === 'all' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50'}">
+                            Semua Tanggal (${allCompletedList.length})
+                        </button>
+                        <input type="date" value="${activeDate !== 'all' ? activeDate : ''}" onchange="setUtilityHistoryDateFilter(this.value || 'all')"
+                            class="px-3 py-1.5 rounded-xl border ${activeDate !== 'all' ? 'border-blue-600 ring-2 ring-blue-100' : 'border-slate-300'} bg-white text-[11px] font-bold text-slate-800 outline-none focus:border-emerald-600">
+                        ${activeDate !== 'all' ? `
+                            <button type="button" onclick="setUtilityHistoryDateFilter('all')" class="px-2.5 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-bold transition">
+                                Reset
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
 
             const filterPanelHtml = isSup ? `
                 <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <span class="text-[11px] font-extrabold uppercase text-slate-700">Pilih Riwayat per Checker:</span>
-                        <button type="button" onclick="confirmDeleteAllHistory('${activeFilter}')" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[11px] font-extrabold shadow-sm transition">
-                            🗑️ Hapus Semua Riwayat ${activeFilter === 'all' ? '(Semua)' : `(${CHECKER_MASTER[activeFilter] || activeFilter})`}
+                        <span class="text-[11px] font-extrabold uppercase text-slate-700">👷 Pilih Riwayat per Checker:</span>
+                        <button type="button" onclick="confirmDeleteAllHistory('${activeFilter}', '${activeDate}')" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[11px] font-extrabold shadow-sm transition">
+                            🗑️ Hapus Riwayat ${deleteBtnScopeLabel}
                         </button>
                     </div>
                     <div class="flex flex-wrap gap-1.5">
                         <button type="button" onclick="setUtilityHistoryFilter('all')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition ${activeFilter === 'all' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50'}">
-                            Semua Checker (${allCompletedList.length})
+                            Semua Checker (${dateFilteredList.length})
                         </button>
                         ${Object.entries(CHECKER_MASTER).map(([nik, name]) => {
-                            const count = allCompletedList.filter(r => r.nik === nik).length;
+                            const count = dateFilteredList.filter(r => r.nik === nik).length;
                             const isSelected = activeFilter === nik;
                             return `
                                 <button type="button" onclick="setUtilityHistoryFilter('${nik}')" class="px-3 py-1.5 rounded-xl text-[11px] font-bold border transition ${isSelected ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-50'}">
@@ -2831,7 +2887,7 @@
 
             const listHtml = list.length === 0 ? `
                 <div class="p-8 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">
-                    Belum ada riwayat kerja selesai untuk checker <strong>${CHECKER_MASTER[activeFilter] || activeFilter}</strong>.
+                    Tidak ada riwayat kerja selesai untuk filter yang dipilih${activeDate !== 'all' ? ` pada tanggal <strong>${formatDateKeyLabel(activeDate)}</strong>` : ''}.
                 </div>
             ` : list.map(rec => {
                 const dur = rec.checkOutTimestamp ? formatElapsedHMS(rec.checkOutTimestamp - rec.checkInTimestamp) : '-';
@@ -2862,8 +2918,9 @@
             }).join('');
 
             body.innerHTML = `
+                ${dateFilterHtml}
                 ${filterPanelHtml}
-                <p class="text-xs text-slate-500">Menampilkan <strong>${list.length}</strong> data riwayat. Klik pada baris riwayat di bawah untuk melihat detail kerja & memperbesar seluruh foto bukti.</p>
+                <p class="text-xs text-slate-500">Menampilkan <strong>${list.length}</strong> data riwayat${activeDate !== 'all' ? ` (${formatDateKeyLabel(activeDate)})` : ''}. Klik pada baris riwayat di bawah untuk melihat detail kerja & memperbesar seluruh foto bukti.</p>
                 <div class="space-y-3">
                     ${listHtml}
                 </div>
@@ -2872,6 +2929,11 @@
 
         function setUtilityHistoryFilter(nik) {
             utilityHistoryFilterNik = nik;
+            renderUtilityHistoryTab();
+        }
+
+        function setUtilityHistoryDateFilter(dateYmd) {
+            utilityHistoryFilterDate = dateYmd || 'all';
             renderUtilityHistoryTab();
         }
 
@@ -2886,17 +2948,25 @@
             document.getElementById('deleteHistoryConfirmModal').classList.remove('hidden');
         }
 
-        function confirmDeleteAllHistory(filterNik = 'all') {
-            const targetList = records.filter(r => r.status !== 'active' && (filterNik === 'all' || r.nik === filterNik));
+        function confirmDeleteAllHistory(filterNik = 'all', filterDate = 'all') {
+            const targetList = records.filter(r =>
+                r.status !== 'active' &&
+                (filterNik === 'all' || r.nik === filterNik) &&
+                (filterDate === 'all' || getDateKeyYMD(r.checkInTimestamp) === filterDate)
+            );
             if (targetList.length === 0) {
                 showToast('Tidak ada data riwayat untuk dihapus.', 'info');
                 return;
             }
-            const label = filterNik === 'all'
-                ? `SELURUH (${targetList.length} data) riwayat kerja semua checker`
-                : `SEMUA (${targetList.length} data) riwayat kerja milik <strong>${CHECKER_MASTER[filterNik] || filterNik} (${filterNik})</strong>`;
+            const checkerLabel = filterNik === 'all'
+                ? 'semua checker'
+                : `checker <strong>${CHECKER_MASTER[filterNik] || filterNik} (${filterNik})</strong>`;
+            const dateLabel = filterDate === 'all'
+                ? ''
+                : ` pada tanggal <strong>${formatDateKeyLabel(filterDate)}</strong>`;
+            const label = `<strong>${targetList.length} data</strong> riwayat kerja milik ${checkerLabel}${dateLabel}`;
 
-            pendingDeleteHistoryAction = { mode: 'all', filterNik };
+            pendingDeleteHistoryAction = { mode: 'all', filterNik, filterDate };
             document.getElementById('deleteHistoryConfirmTitle').textContent = 'Konfirmasi Hapus Semua Riwayat';
             document.getElementById('deleteHistoryConfirmMessage').innerHTML = `
                 Apakah Anda yakin ingin menghapus ${label}? Data yang sudah dihapus tidak dapat dikembalikan.
@@ -2922,7 +2992,13 @@
                 if (currentUser?.role === 'supervisor') renderSupervisorUI();
                 showToast('Data riwayat berhasil dihapus.', 'success');
             } else if (action.mode === 'all') {
-                const toDelete = records.filter(r => r.status !== 'active' && (action.filterNik === 'all' || r.nik === action.filterNik));
+                const fNik = action.filterNik || 'all';
+                const fDate = action.filterDate || 'all';
+                const toDelete = records.filter(r =>
+                    r.status !== 'active' &&
+                    (fNik === 'all' || r.nik === fNik) &&
+                    (fDate === 'all' || getDateKeyYMD(r.checkInTimestamp) === fDate)
+                );
                 const deleteIds = new Set(toDelete.map(r => r.id));
                 records = records.filter(r => !deleteIds.has(r.id));
                 toDelete.forEach(r => saveRecords(null, r.id));

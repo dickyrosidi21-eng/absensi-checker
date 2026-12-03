@@ -883,7 +883,8 @@
         const STORAGE_KEYS = {
             RECORDS: 'absensi_checker_v1_records',
             SECURITY: 'absensi_checker_v1_security',
-            SESSION: 'absensi_checker_v1_active_session'
+            SESSION: 'absensi_checker_v1_active_session',
+            FINALIZED_IDS: 'absensi_checker_v1_finalized_ids'
         };
 
         const VALID_RADIUS_METERS = 100;
@@ -892,6 +893,7 @@
         // 2. STATE APLIKASI
         // =====================================================================
         let records = [];
+        let finalizedSessionIds = new Set(); // Pengaman Lapis 1: Kunci permanen ID sesi yang sudah Check-Out / Kill KABAG
         let securityState = {
             checkerPasswords: {},
             checkerPasswordUpdatedAt: {},
@@ -935,12 +937,35 @@
         // =====================================================================
         // 3. INISIALISASI STORAGE & CLOUD SYNC
         // =====================================================================
+        function persistFinalizedIds() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.FINALIZED_IDS, JSON.stringify([...finalizedSessionIds]));
+            } catch (e) {}
+        }
+
         function loadLocalState() {
+            try {
+                const rawFin = localStorage.getItem(STORAGE_KEYS.FINALIZED_IDS);
+                if (rawFin) {
+                    const parsedFin = JSON.parse(rawFin);
+                    if (Array.isArray(parsedFin)) {
+                        parsedFin.forEach(id => finalizedSessionIds.add(id));
+                    }
+                }
+            } catch (e) {}
+
             try {
                 const rawRec = localStorage.getItem(STORAGE_KEYS.RECORDS);
                 if (rawRec) {
                     records = JSON.parse(rawRec) || [];
-                    records.forEach(r => cacheRecordPhotos(r));
+                    records.forEach(r => {
+                        if (r && (r.status === 'completed' || r.status === 'killed' || finalizedSessionIds.has(r.id))) {
+                            if (r.status === 'active') r.status = 'completed';
+                            finalizedSessionIds.add(r.id);
+                        }
+                        cacheRecordPhotos(r);
+                    });
+                    persistFinalizedIds();
                 }
             } catch (e) { records = []; }
 
@@ -980,7 +1005,21 @@
         }
 
         function saveRecords(changedRecord = null, deletedId = null) {
-            if (changedRecord) cacheRecordPhotos(changedRecord);
+            if (changedRecord) {
+                // PENGAMAN LAPIS 1: Sesi yang sudah Check-Out / Kill KABAG dikunci permanen & dilarang kembali ke 'active'
+                if (changedRecord.status === 'completed' || changedRecord.status === 'killed' || finalizedSessionIds.has(changedRecord.id)) {
+                    if (changedRecord.status === 'active') {
+                        const existingFinal = records.find(r => r.id === changedRecord.id && r.status !== 'active');
+                        changedRecord.status = existingFinal ? existingFinal.status : 'completed';
+                        if (existingFinal && existingFinal.checkOutTimestamp && !changedRecord.checkOutTimestamp) {
+                            changedRecord.checkOutTimestamp = existingFinal.checkOutTimestamp;
+                        }
+                    }
+                    finalizedSessionIds.add(changedRecord.id);
+                    persistFinalizedIds();
+                }
+                cacheRecordPhotos(changedRecord);
+            }
             try {
                 localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(records));
             } catch (e) {
@@ -1081,6 +1120,27 @@
                 const cached = localPhotoCache[cloudRec.id];
                 const merged = { ...cloudRec };
 
+                // PENGAMAN LAPIS 1: Jangan pernah kembalikan sesi yang sudah completed/killed menjadi active
+                const isLockedFinal = finalizedSessionIds.has(merged.id) ||
+                    merged.status === 'completed' ||
+                    merged.status === 'killed' ||
+                    (localRec && (localRec.status === 'completed' || localRec.status === 'killed'));
+
+                if (isLockedFinal) {
+                    merged.status = (localRec && localRec.status === 'killed') ? 'killed' :
+                                    (merged.status === 'killed' ? 'killed' : 'completed');
+                    if (!merged.checkOutTimestamp && localRec && localRec.checkOutTimestamp) {
+                        merged.checkOutTimestamp = localRec.checkOutTimestamp;
+                    }
+                    if (!merged.endedBySupervisor && localRec && localRec.endedBySupervisor) {
+                        merged.endedBySupervisor = localRec.endedBySupervisor;
+                    }
+                    if (!merged.endReason && localRec && localRec.endReason) {
+                        merged.endReason = localRec.endReason;
+                    }
+                    finalizedSessionIds.add(merged.id);
+                }
+
                 // Pertahankan foto lokal yang baru diambil jika cloud snapshot belum memuatnya
                 if (!merged.checkInSelfie) {
                     merged.checkInSelfie = (localRec && localRec.checkInSelfie) || (cached && cached.checkInSelfie) || null;
@@ -1122,6 +1182,7 @@
             });
 
             records = mergedList.sort((a, b) => (b.checkInTimestamp || 0) - (a.checkInTimestamp || 0));
+            persistFinalizedIds();
             try {
                 localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(records));
             } catch (e) {}
@@ -1130,7 +1191,23 @@
             if (currentUser.role === 'supervisor') {
                 renderSupervisorUI();
             } else if (currentUser.role === 'checker') {
-                const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
+                // PENGAMAN LAPIS 2: Jika sesi Checker sudah selesai/killed di Cloud atau tab lain, matikan GPS & keluar ke login otomatis
+                const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active' && !finalizedSessionIds.has(r.id));
+                const finalizedForUser = records.find(r =>
+                    r.nik === currentUser.nik &&
+                    (r.status === 'completed' || r.status === 'killed' || finalizedSessionIds.has(r.id))
+                );
+
+                if (!activeRec && finalizedForUser && !document.getElementById('checkerActiveSessionCard').classList.contains('hidden')) {
+                    stopActiveGpsWatcher();
+                    const msg = finalizedForUser.status === 'killed'
+                        ? `Sesi dihentikan oleh KABAG (${finalizedForUser.endReason || 'Selesai'}).`
+                        : 'Sesi kerja Anda sudah Check-Out & selesai.';
+                    showToast(msg, 'info');
+                    logoutUser();
+                    return;
+                }
+
                 if (!document.getElementById('checkerWorkView').classList.contains('hidden')) {
                     if (activeRec) {
                         const activeEl = document.activeElement;
@@ -1232,7 +1309,7 @@
             if (workClock) workClock.textContent = nowStr;
 
             if (currentUser?.role === 'checker') {
-                const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
+                const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active' && !finalizedSessionIds.has(r.id));
                 if (activeRec) {
                     const timerEl = document.getElementById('activeSessionTimer');
                     if (timerEl) timerEl.textContent = formatElapsedHMS(Date.now() - activeRec.checkInTimestamp);
@@ -1446,7 +1523,7 @@
             document.getElementById('navRoleBadge').className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 uppercase';
             document.getElementById('navUserSubtitle').textContent = `${currentUser.nik} • ${currentUser.name}`;
 
-            const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
+            const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active' && !finalizedSessionIds.has(r.id));
             if (activeRec) {
                 startCheckerWorkMenu();
             } else if (isRestore && currentUser.viewStep === 'checkin') {
@@ -1464,7 +1541,7 @@
             document.getElementById('checkerWorkView').classList.remove('hidden');
 
             populateStoreSelectOptions();
-            const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
+            const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active' && !finalizedSessionIds.has(r.id));
             if (activeRec) {
                 currentUser.viewStep = 'unloading';
                 saveSessionState();
@@ -1667,7 +1744,8 @@
 
                     if (!currentUser || currentUser.role !== 'checker') return;
                     const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active');
-                    if (!activeRec) {
+                    // PENGAMAN LAPIS 2: Hentikan GPS watcher segera jika sesi sudah selesai/killed/terkunci
+                    if (!activeRec || finalizedSessionIds.has(activeRec.id)) {
                         stopActiveGpsWatcher();
                         return;
                     }
@@ -2181,6 +2259,8 @@
             activeRec.checkOutTimestamp = now;
             activeRec.checkOutSelfie = checkOutSelfieDataUrl;
             activeRec.status = 'completed';
+            finalizedSessionIds.add(activeRec.id);
+            persistFinalizedIds();
 
             saveRecords(activeRec);
             await sendAutomatedEmailReport(activeRec, 'CHECK-OUT SELESAI');
@@ -2752,6 +2832,8 @@
             rec.status = 'killed';
             rec.endedBySupervisor = `${currentUser.name} (${currentUser.roleLabel})`;
             rec.endReason = reason;
+            finalizedSessionIds.add(rec.id);
+            persistFinalizedIds();
 
             closeKillSessionModal();
             saveRecords(rec);

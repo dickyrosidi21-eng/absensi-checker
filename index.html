@@ -168,6 +168,8 @@
                     onSnapshot(securityDoc, (docSnap) => {
                         if (docSnap.exists() && typeof window.applyCloudSecurity === 'function') {
                             window.applyCloudSecurity(docSnap.data());
+                        } else if (typeof window.syncLocalSecurityToCloudIfNeeded === 'function') {
+                            window.syncLocalSecurityToCloudIfNeeded();
                         }
                     });
                 });
@@ -897,9 +899,12 @@
         let securityState = {
             checkerPasswords: {},
             checkerPasswordUpdatedAt: {},
+            checkerPasswordUpdatedTs: {},
             checkerAttempts: {},
             checkerBlocked: {},
-            supervisorPasswords: {}
+            supervisorPasswords: {},
+            supervisorPasswordUpdatedAt: {},
+            supervisorPasswordUpdatedTs: {}
         };
 
         let utilityHistoryFilterNik = 'all';
@@ -976,9 +981,12 @@
                     securityState = {
                         checkerPasswords: parsed.checkerPasswords || {},
                         checkerPasswordUpdatedAt: parsed.checkerPasswordUpdatedAt || {},
+                        checkerPasswordUpdatedTs: parsed.checkerPasswordUpdatedTs || {},
                         checkerAttempts: parsed.checkerAttempts || {},
                         checkerBlocked: parsed.checkerBlocked || {},
-                        supervisorPasswords: parsed.supervisorPasswords || {}
+                        supervisorPasswords: parsed.supervisorPasswords || {},
+                        supervisorPasswordUpdatedAt: parsed.supervisorPasswordUpdatedAt || {},
+                        supervisorPasswordUpdatedTs: parsed.supervisorPasswordUpdatedTs || {}
                     };
                 }
             } catch (e) {}
@@ -1043,12 +1051,91 @@
                 window.__cloudSync.saveSecurity({
                     checkerPasswords: securityState.checkerPasswords,
                     checkerPasswordUpdatedAt: securityState.checkerPasswordUpdatedAt,
+                    checkerPasswordUpdatedTs: securityState.checkerPasswordUpdatedTs,
                     checkerAttempts: securityState.checkerAttempts,
                     checkerBlocked: securityState.checkerBlocked,
-                    supervisorPasswords: securityState.supervisorPasswords
+                    supervisorPasswords: securityState.supervisorPasswords,
+                    supervisorPasswordUpdatedAt: securityState.supervisorPasswordUpdatedAt,
+                    supervisorPasswordUpdatedTs: securityState.supervisorPasswordUpdatedTs
                 });
             }
         }
+
+        window.syncLocalSecurityToCloudIfNeeded = function() {
+            const hasLocalPass = Object.keys(securityState.checkerPasswords || {}).length > 0 ||
+                Object.keys(securityState.supervisorPasswords || {}).length > 0;
+            if (hasLocalPass) {
+                saveSecurityState();
+            }
+        };
+
+        window.applyCloudSecurity = function(cloudSec) {
+            if (!cloudSec) return;
+            let needPushBackToCloud = false;
+
+            const cCheckerPass = cloudSec.checkerPasswords || {};
+            const cCheckerAt = cloudSec.checkerPasswordUpdatedAt || {};
+            const cCheckerTs = cloudSec.checkerPasswordUpdatedTs || {};
+            const allCheckerNiks = new Set([
+                ...Object.keys(securityState.checkerPasswords || {}),
+                ...Object.keys(cCheckerPass)
+            ]);
+            allCheckerNiks.forEach((nik) => {
+                const lTs = Number(securityState.checkerPasswordUpdatedTs?.[nik] || 0);
+                const cTs = Number(cCheckerTs[nik] || 0);
+                const lPass = securityState.checkerPasswords?.[nik];
+                const cPass = cCheckerPass[nik];
+                if (cPass && (!lPass || cTs >= lTs)) {
+                    securityState.checkerPasswords[nik] = cPass;
+                    if (cCheckerAt[nik]) securityState.checkerPasswordUpdatedAt[nik] = cCheckerAt[nik];
+                    if (cTs) securityState.checkerPasswordUpdatedTs[nik] = cTs;
+                } else if (lPass && lTs > cTs) {
+                    needPushBackToCloud = true;
+                }
+            });
+
+            const cSupPass = cloudSec.supervisorPasswords || {};
+            const cSupAt = cloudSec.supervisorPasswordUpdatedAt || {};
+            const cSupTs = cloudSec.supervisorPasswordUpdatedTs || {};
+            const allSupNiks = new Set([
+                ...Object.keys(securityState.supervisorPasswords || {}),
+                ...Object.keys(cSupPass)
+            ]);
+            allSupNiks.forEach((nik) => {
+                const lTs = Number(securityState.supervisorPasswordUpdatedTs?.[nik] || 0);
+                const cTs = Number(cSupTs[nik] || 0);
+                const lPass = securityState.supervisorPasswords?.[nik];
+                const cPass = cSupPass[nik];
+                if (cPass && (!lPass || cTs >= lTs)) {
+                    securityState.supervisorPasswords[nik] = cPass;
+                    if (cSupAt[nik]) securityState.supervisorPasswordUpdatedAt[nik] = cSupAt[nik];
+                    if (cTs) securityState.supervisorPasswordUpdatedTs[nik] = cTs;
+                } else if (lPass && lTs > cTs) {
+                    needPushBackToCloud = true;
+                }
+            });
+
+            securityState.checkerAttempts = cloudSec.checkerAttempts || securityState.checkerAttempts || {};
+            securityState.checkerBlocked = cloudSec.checkerBlocked || securityState.checkerBlocked || {};
+
+            try {
+                localStorage.setItem(STORAGE_KEYS.SECURITY, JSON.stringify(securityState));
+            } catch (e) {}
+
+            if (needPushBackToCloud) {
+                saveSecurityState();
+            }
+
+            if (!currentUser) {
+                onCheckerNikInput();
+            } else if (currentUser.role === 'checker' && securityState.checkerBlocked[currentUser.nik]) {
+                showToast('Akun NIK Anda diblokir oleh sistem/KABAG.', 'error');
+                logoutUser();
+            } else if (currentUser.role === 'supervisor' && !document.getElementById('utilityModal').classList.contains('hidden')) {
+                const isPassTab = document.getElementById('utilTabPassword').classList.contains('border-emerald-600');
+                if (isPassTab) renderUtilityPasswordTab();
+            }
+        };
 
         function cacheRecordPhotos(rec) {
             if (!rec || !rec.id) return;
@@ -1191,57 +1278,45 @@
             if (currentUser.role === 'supervisor') {
                 renderSupervisorUI();
             } else if (currentUser.role === 'checker') {
-                // PENGAMAN LAPIS 2: Jika sesi Checker sudah selesai/killed di Cloud atau tab lain, matikan GPS & keluar ke login otomatis
+                // PENGAMAN LAPIS 2: Hanya me-logout jika SESI AKTIF SAAT INI (activeSessionId) yang selesai/killed
                 const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active' && !finalizedSessionIds.has(r.id));
-                const finalizedForUser = records.find(r =>
-                    r.nik === currentUser.nik &&
-                    (r.status === 'completed' || r.status === 'killed' || finalizedSessionIds.has(r.id))
-                );
+                const currentSessionId = currentUser.activeSessionId || null;
 
-                if (!activeRec && finalizedForUser && !document.getElementById('checkerActiveSessionCard').classList.contains('hidden')) {
-                    stopActiveGpsWatcher();
-                    const msg = finalizedForUser.status === 'killed'
-                        ? `Sesi dihentikan oleh KABAG (${finalizedForUser.endReason || 'Selesai'}).`
-                        : 'Sesi kerja Anda sudah Check-Out & selesai.';
-                    showToast(msg, 'info');
-                    logoutUser();
-                    return;
-                }
-
-                if (!document.getElementById('checkerWorkView').classList.contains('hidden')) {
-                    if (activeRec) {
-                        const activeEl = document.activeElement;
-                        const isTypingInput = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT');
-                        const justCapturedPhoto = (Date.now() - lastPhotoCaptureTimestamp) < 4000;
-                        if (!isTypingInput && !justCapturedPhoto) {
-                            showCheckerActiveSession(activeRec);
-                        }
-                    } else {
-                        showCheckerCheckInForm();
+                if (currentSessionId && !activeRec) {
+                    const currentFinalized = records.find(r =>
+                        r.id === currentSessionId &&
+                        (r.status === 'completed' || r.status === 'killed' || finalizedSessionIds.has(r.id))
+                    );
+                    if (currentFinalized) {
+                        stopActiveGpsWatcher();
+                        const msg = currentFinalized.status === 'killed'
+                            ? `Sesi dihentikan oleh KABAG (${currentFinalized.endReason || 'Selesai'}).`
+                            : 'Sesi kerja Anda sudah Check-Out & selesai.';
+                        showToast(msg, 'info');
+                        logoutUser();
+                        return;
                     }
                 }
-            }
-        };
 
-        window.applyCloudSecurity = function(cloudSec) {
-            if (!cloudSec) return;
-            securityState.checkerPasswords = cloudSec.checkerPasswords || {};
-            securityState.checkerPasswordUpdatedAt = cloudSec.checkerPasswordUpdatedAt || {};
-            securityState.checkerAttempts = cloudSec.checkerAttempts || {};
-            securityState.checkerBlocked = cloudSec.checkerBlocked || {};
-            securityState.supervisorPasswords = cloudSec.supervisorPasswords || {};
-            try {
-                localStorage.setItem(STORAGE_KEYS.SECURITY, JSON.stringify(securityState));
-            } catch (e) {}
+                if (activeRec) {
+                    if (currentUser.activeSessionId !== activeRec.id || currentUser.viewStep !== 'unloading') {
+                        currentUser.activeSessionId = activeRec.id;
+                        currentUser.viewStep = 'unloading';
+                        saveSessionState();
+                    }
+                    // Pulihkan langsung ke layar sesi aktif jika sempat tertahan di layar sambutan/check-in setelah HP sleep
+                    document.getElementById('checkerWelcomeView').classList.add('hidden');
+                    document.getElementById('checkerWorkView').classList.remove('hidden');
 
-            if (!currentUser) {
-                onCheckerNikInput();
-            } else if (currentUser.role === 'checker' && securityState.checkerBlocked[currentUser.nik]) {
-                showToast('Akun NIK Anda diblokir oleh sistem/KABAG.', 'error');
-                logoutUser();
-            } else if (currentUser.role === 'supervisor' && !document.getElementById('utilityModal').classList.contains('hidden')) {
-                const isPassTab = document.getElementById('utilTabPassword').classList.contains('border-emerald-600');
-                if (isPassTab) renderUtilityPasswordTab();
+                    const activeEl = document.activeElement;
+                    const isTypingInput = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT');
+                    const justCapturedPhoto = (Date.now() - lastPhotoCaptureTimestamp) < 4000;
+                    if (!isTypingInput && !justCapturedPhoto) {
+                        showCheckerActiveSession(activeRec);
+                    }
+                } else if (!document.getElementById('checkerWorkView').classList.contains('hidden')) {
+                    showCheckerCheckInForm();
+                }
             }
         };
 
@@ -1525,8 +1600,11 @@
 
             const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active' && !finalizedSessionIds.has(r.id));
             if (activeRec) {
+                currentUser.activeSessionId = activeRec.id;
+                currentUser.viewStep = 'unloading';
+                saveSessionState();
                 startCheckerWorkMenu();
-            } else if (isRestore && currentUser.viewStep === 'checkin') {
+            } else if (isRestore && (currentUser.viewStep === 'checkin' || currentUser.viewStep === 'unloading')) {
                 startCheckerWorkMenu();
             } else {
                 currentUser.viewStep = 'welcome';
@@ -1543,6 +1621,7 @@
             populateStoreSelectOptions();
             const activeRec = records.find(r => r.nik === currentUser.nik && r.status === 'active' && !finalizedSessionIds.has(r.id));
             if (activeRec) {
+                currentUser.activeSessionId = activeRec.id;
                 currentUser.viewStep = 'unloading';
                 saveSessionState();
                 showCheckerActiveSession(activeRec);
@@ -1870,6 +1949,7 @@
 
             records.unshift(newRec);
             checkInTruckDrafts = [{ plateNumber: '', shipmentNumber: '' }];
+            currentUser.activeSessionId = newRec.id;
             currentUser.viewStep = 'unloading';
             saveSessionState();
             saveRecords(newRec);
@@ -3317,14 +3397,22 @@
                 showToast('Konfirmasi password tidak cocok!', 'error');
                 return;
             }
+            const nowTs = Date.now();
+            const nowLabel = new Date(nowTs).toLocaleString('id-ID', {
+                day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+            }) + ' WIB';
             if (currentUser.role === 'checker') {
                 securityState.checkerPasswords[currentUser.nik] = p1;
                 if (!securityState.checkerPasswordUpdatedAt) securityState.checkerPasswordUpdatedAt = {};
-                securityState.checkerPasswordUpdatedAt[currentUser.nik] = new Date().toLocaleString('id-ID', {
-                    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
-                }) + ' WIB';
+                if (!securityState.checkerPasswordUpdatedTs) securityState.checkerPasswordUpdatedTs = {};
+                securityState.checkerPasswordUpdatedAt[currentUser.nik] = nowLabel;
+                securityState.checkerPasswordUpdatedTs[currentUser.nik] = nowTs;
             } else {
                 securityState.supervisorPasswords[currentUser.nik] = p1;
+                if (!securityState.supervisorPasswordUpdatedAt) securityState.supervisorPasswordUpdatedAt = {};
+                if (!securityState.supervisorPasswordUpdatedTs) securityState.supervisorPasswordUpdatedTs = {};
+                securityState.supervisorPasswordUpdatedAt[currentUser.nik] = nowLabel;
+                securityState.supervisorPasswordUpdatedTs[currentUser.nik] = nowTs;
             }
             saveSecurityState();
             showToast('Password berhasil diperbarui!', 'success');
@@ -3336,6 +3424,8 @@
             if (securityState.checkerPasswordUpdatedAt) {
                 delete securityState.checkerPasswordUpdatedAt[nik];
             }
+            if (!securityState.checkerPasswordUpdatedTs) securityState.checkerPasswordUpdatedTs = {};
+            securityState.checkerPasswordUpdatedTs[nik] = Date.now();
             securityState.checkerAttempts[nik] = 0;
             securityState.checkerBlocked[nik] = false;
             saveSecurityState();
@@ -3345,6 +3435,11 @@
 
         function resetSupervisorPasswordToDefault(nik) {
             securityState.supervisorPasswords[nik] = '123456';
+            if (securityState.supervisorPasswordUpdatedAt) {
+                delete securityState.supervisorPasswordUpdatedAt[nik];
+            }
+            if (!securityState.supervisorPasswordUpdatedTs) securityState.supervisorPasswordUpdatedTs = {};
+            securityState.supervisorPasswordUpdatedTs[nik] = Date.now();
             saveSecurityState();
             renderUtilityPasswordTab();
             showToast(`Password KABAG NIK ${nik} berhasil direset ke 123456!`, 'success');
